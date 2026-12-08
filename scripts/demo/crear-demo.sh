@@ -88,7 +88,9 @@ echo "Compilando…"
 CP_FILE="$(mktemp)"
 trap 'rm -f "$CP_FILE"' EXIT
 ./mvnw -q dependency:build-classpath -Dmdep.outputFile="$CP_FILE" >/dev/null
-CP="target/classes:$(cat "$CP_FILE")"
+# Java separa el classpath con ; en Windows (Git Bash) y con : en Mac y Linux.
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) SEP=";" ;; *) SEP=":" ;; esac
+CP="target/classes${SEP}$(cat "$CP_FILE")"
 
 declare -a HASHES=()
 for i in "${!CLAVES[@]}"; do

@@ -33,7 +33,9 @@ echo "Compilando…"
 CP_FILE="$(mktemp)"
 trap 'rm -f "$CP_FILE"' EXIT
 ./mvnw -q dependency:build-classpath -Dmdep.outputFile="$CP_FILE" >/dev/null
-HASH="$(CLAVE="$CLAVE" "$JAVA" -cp "target/classes:$(cat "$CP_FILE")" scripts/dev/HashPassword.java)"
+# Java separa el classpath con ; en Windows (Git Bash) y con : en Mac y Linux.
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) SEP=";" ;; *) SEP=":" ;; esac
+HASH="$(CLAVE="$CLAVE" "$JAVA" -cp "target/classes${SEP}$(cat "$CP_FILE")" scripts/dev/HashPassword.java)"
 unset CLAVE CLAVE2
 
 docker compose exec -T db psql -U gimnasio -d gimnasio -v ON_ERROR_STOP=1 -q \
