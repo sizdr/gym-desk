@@ -181,7 +181,7 @@
 <text x="718" y="717" font-size="12" fill="#7a8594" text-anchor="end">varchar(10)</text>
 <rect x="461" y="724" width="268" height="24" fill="#f8f9fb"/>
 <text x="472" y="741" font-size="13" fill="#1f2a37">prefijo</text>
-<text x="718" y="741" font-size="12" fill="#7a8594" text-anchor="end">varchar(20)</text>
+<text x="718" y="741" font-size="12" fill="#7a8594" text-anchor="end">varchar(8)</text>
 <text x="472" y="765" font-size="13" fill="#1f2a37">ultimo</text>
 <text x="718" y="765" font-size="12" fill="#7a8594" text-anchor="end">bigint</text>
 <rect x="461" y="772" width="268" height="24" fill="#f8f9fb"/>

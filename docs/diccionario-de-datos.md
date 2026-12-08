@@ -35,7 +35,7 @@ Contador de folios por serie. Solo existe la serie COBRO.
 | Atributo | Tipo | Nulo | Clave | Predeterminado | Restricciones | Significado |
 |---|---|---|---|---|---|---|
 | `serie` | character varying(10) | No | PK |  |  | Nombre de la serie de folios. |
-| `prefijo` | character varying(20) | No |  |  | (((prefijo)::text ~ '^[A-Z0-9-]{1,8}$'::text)) | Texto antes del número, por ejemplo GYM-. |
+| `prefijo` | character varying(8) | No |  |  | (((prefijo)::text ~ '^[A-Z0-9-]{1,8}$'::text)) | Texto antes del número, por ejemplo GYM-. |
 | `ultimo` | bigint | No |  | 0 |  | Último número entregado; el siguiente folio usa ultimo + 1. |
 | `ancho` | smallint | No |  | 4 |  | Dígitos del número, rellenados con ceros a la izquierda. |
 

@@ -27,14 +27,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Los scripts del proyecto final (carpeta sql/): reconstruyen la base, sus consultas devuelven datos, y el
+ * Los scripts del proyecto final (carpeta sql/reconstruccion): reconstruyen la base, sus consultas devuelven datos, y el
  * esquema que dejan es el mismo que dejan las migraciones de la aplicación. Si alguien cambia una migración
  * sin cambiar los scripts (o al revés), esta prueba falla.
  */
 @Testcontainers(disabledWithoutDocker = true)
 class SqlScriptsTest {
-    private static final Path SQL = Path.of("sql");
-    private static final Path MIGRATIONS = Path.of("src/main/resources/db/migration");
+    private static final Path SQL = Path.of("sql/reconstruccion");
+    private static final Path QUERIES = SQL.resolve("03_consultas.sql");
+    private static final Path FUNCTIONS = SQL.resolve("04_funciones_definidas_por_el_usuario");
+    private static final Path PROCEDURES = SQL.resolve("05_procedimientos_almacenados");
 
     /** Tablas, columnas, restricciones, índices, enumerados, funciones y triggers, uno por renglón. */
     private static final String DESCRIBE_SCHEMA = """
@@ -76,12 +78,21 @@ class SqlScriptsTest {
     static void buildBothDatabases() throws IOException {
         scripts = Database.connect(TestDatabase.newEmptyDatabase("proyecto_scripts"));
         jdbi = Jdbi.create(scripts);
-        for (String file : List.of("01_esquema", "02_datos", "03_consultas", "04_funciones", "05_procedimientos")) {
-            String sql = read(SQL.resolve(file + ".sql"));
-            runScript(sql);
+        List<Path> files = new ArrayList<>(List.of(SQL.resolve("01_esquema.sql"), SQL.resolve("02_datos.sql"), QUERIES));
+        files.addAll(filesIn(FUNCTIONS));
+        files.addAll(filesIn(PROCEDURES));
+        for (Path file : files) {
+            runScript(read(file));
         }
         migrations = Database.connect(TestDatabase.newEmptyDatabase("proyecto_migraciones"));
         Database.migrate(migrations);
+    }
+
+    /** En orden alfabético, como los recorre crear-base.sh. */
+    private static List<Path> filesIn(Path directory) throws IOException {
+        try (var files = Files.list(directory)) {
+            return files.sorted().toList();
+        }
     }
 
     @AfterAll
@@ -129,24 +140,17 @@ class SqlScriptsTest {
         assertTrue(fromScripts.stream().anyMatch(line -> line.startsWith("rutina sp_registrar_cobro")));
     }
 
-    @Test
-    void laMigracionV6_esCopiaDeLasFuncionesYElProcedimiento() throws IOException {
-        String v6 = read(MIGRATIONS.resolve("V6__funciones_y_procedimientos.sql"));
-        assertTrue(v6.contains(read(SQL.resolve("04_funciones.sql"))), "V6 debe contener 04_funciones.sql tal cual");
-        assertTrue(v6.contains(read(SQL.resolve("05_procedimientos.sql"))), "V6 debe contener 05_procedimientos.sql tal cual");
-    }
-
     /** Las consultas de 03_consultas.sql, por su identificador (Q01, Q02…). */
     private static Map<String, String> queries() throws IOException {
         Map<String, String> byId = new LinkedHashMap<>();
-        Matcher m = Pattern.compile("(?m)^-- (Q\\d\\d) · ([^·]+)·").matcher(read(SQL.resolve("03_consultas.sql")));
+        Matcher m = Pattern.compile("(?m)^-- (Q\\d\\d) · ([^·]+)·").matcher(read(QUERIES));
         List<int[]> starts = new ArrayList<>();
         List<String> ids = new ArrayList<>();
         while (m.find()) {
             starts.add(new int[]{m.start()});
             ids.add(m.group(1) + " " + m.group(2).strip());
         }
-        String text = read(SQL.resolve("03_consultas.sql"));
+        String text = read(QUERIES);
         for (int i = 0; i < ids.size(); i++) {
             int end = i + 1 < starts.size() ? starts.get(i + 1)[0] : text.length();
             byId.put(ids.get(i), text.substring(starts.get(i)[0], end).strip());

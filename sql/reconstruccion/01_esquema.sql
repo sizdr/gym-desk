@@ -2,10 +2,11 @@
 -- 01_esquema.sql · Sistema de gestión de gimnasio · Proyecto Final Integrador de Bases de Datos (303-ISW)
 --
 -- Crea el esquema completo en una base vacía: tipos enumerados, tablas, restricciones e índices.
--- Es el resultado de las migraciones V1 a V5 de la aplicación (src/main/resources/db/migration) en un solo
+-- Es el resultado de las migraciones V1 a V5 y V8 de la aplicación (src/main/resources/db/migration) en un solo
 -- archivo; la prueba SqlScriptsTest comprueba que ambos caminos dejan exactamente el mismo esquema.
 --
--- Orden de ejecución: 01_esquema → 02_datos → 03_consultas → 04_funciones → 05_procedimientos → 06_pruebas.
+-- Orden de ejecución: 01_esquema → 02_datos → 03_consultas → 04_funciones_definidas_por_el_usuario →
+-- 05_procedimientos_almacenados → 06_pruebas.
 -- =====================================================================================================
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -34,7 +35,7 @@ CREATE TABLE configuracion (
 
 CREATE TABLE folio_secuencia (
     serie   varchar(10) PRIMARY KEY,
-    prefijo varchar(20) NOT NULL,
+    prefijo varchar(8)  NOT NULL,
     ultimo  bigint      NOT NULL DEFAULT 0,
     ancho   smallint    NOT NULL DEFAULT 4,
     CONSTRAINT folio_secuencia_prefijo_check CHECK (prefijo ~ '^[A-Z0-9-]{1,8}$')
@@ -145,7 +146,7 @@ COMMENT ON TABLE usuario IS 'Personas que usan el sistema.';
 COMMENT ON COLUMN usuario.id IS 'Identificador generado por la base.';
 COMMENT ON COLUMN usuario.nombre IS 'Nombre completo de la persona.';
 COMMENT ON COLUMN usuario.nombre_usuario IS 'Nombre con el que entra; único sin distinguir mayúsculas.';
-COMMENT ON COLUMN usuario.contrasena_hash IS 'Hash Argon2id de la contraseña; la contraseña nunca se guarda.';
+COMMENT ON COLUMN usuario.contrasena_hash IS 'Hash de la contraseña que genera la aplicación. La base nunca guarda la contraseña.';
 COMMENT ON COLUMN usuario.rol IS 'Rol del usuario.';
 COMMENT ON COLUMN usuario.activo IS 'Un usuario inactivo no puede entrar; sus cobros se conservan.';
 

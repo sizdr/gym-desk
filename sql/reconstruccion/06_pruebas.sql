@@ -23,6 +23,12 @@ ORDER BY estado;
 -- F03 · Formato de folio: con ceros, y sin cortar un número más largo que el ancho.
 SELECT fn_formatear_folio('GYM-', 7, 4) AS corto, fn_formatear_folio('GYM-', 123456, 4) AS largo;
 
+-- F04 · Qué resultaría de cobrarle hoy un Mensual a cada socio.
+SELECT s.nombre, fn_estado_socio(s.id) AS estado, c.tipo, c.inicio, c.vencimiento
+FROM socio s
+CROSS JOIN LATERAL fn_calcular_cobro(s.id, (SELECT id FROM plan_membresia WHERE nombre = 'Mensual')) c
+ORDER BY s.nombre;
+
 BEGIN;
 
 -- P01 · CALL no acepta subconsultas como argumentos: cada bloque busca primero los ids y después llama al
@@ -82,8 +88,48 @@ JOIN membresia m ON m.pago_id = p.id
 WHERE p.operacion_id LIKE 'prueba-%'
 ORDER BY p.folio;
 
+-- Cobros que el procedimiento rechaza. Cada bloque atrapa el error y muestra su mensaje para que el
+-- archivo siga corriendo; lo que el bloque alcanzó a hacer se deshace con el error.
+
+-- Efectivo que no cubre el precio: un Mensual de 450 pagado con 300.
+DO $$
+DECLARE
+    v_socio   bigint := (SELECT id FROM socio WHERE nombre = 'Daniel Soto');
+    v_plan    bigint := (SELECT id FROM plan_membresia WHERE nombre = 'Mensual');
+    v_metodo  bigint := (SELECT id FROM metodo_pago WHERE nombre = 'Efectivo');
+    v_usuario bigint := (SELECT id FROM usuario WHERE nombre_usuario = 'carlos');
+    v_pago    bigint;
+    v_folio   varchar;
+BEGIN
+    CALL sp_registrar_cobro(v_socio, v_plan, v_metodo, v_usuario, 300, 'prueba-p01-c', NULL, v_pago, v_folio);
+    RAISE NOTICE 'Cobro registrado: %', v_folio;
+EXCEPTION WHEN raise_exception THEN
+    RAISE NOTICE 'Rechazado: %', SQLERRM;
+END;
+$$;
+
+-- Plan inactivo: la Promoción verano ya no se vende.
+DO $$
+DECLARE
+    v_socio   bigint := (SELECT id FROM socio WHERE nombre = 'Daniel Soto');
+    v_plan    bigint := (SELECT id FROM plan_membresia WHERE nombre = 'Promoción verano');
+    v_metodo  bigint := (SELECT id FROM metodo_pago WHERE nombre = 'Tarjeta');
+    v_usuario bigint := (SELECT id FROM usuario WHERE nombre_usuario = 'carlos');
+    v_pago    bigint;
+    v_folio   varchar;
+BEGIN
+    CALL sp_registrar_cobro(v_socio, v_plan, v_metodo, v_usuario, NULL, 'prueba-p01-d', NULL, v_pago, v_folio);
+    RAISE NOTICE 'Cobro registrado: %', v_folio;
+EXCEPTION WHEN raise_exception THEN
+    RAISE NOTICE 'Rechazado: %', SQLERRM;
+END;
+$$;
+
+-- Los rechazos no dejan rastro: solo están los 14 cobros de 02_datos.sql y los 2 de este bloque.
+SELECT COUNT(*) AS cobros FROM pago;
+
 ROLLBACK;
 
--- T01 · Borrar un cobro se rechaza: «Los registros de pago no se borran: son el historial de cobros.»
+-- T01 · Borrar un cobro se rechaza: "Los registros de pago no se borran: son el historial de cobros."
 -- (Descomenta la línea para ver el error.)
 -- DELETE FROM pago WHERE folio = 'GYM-0001';

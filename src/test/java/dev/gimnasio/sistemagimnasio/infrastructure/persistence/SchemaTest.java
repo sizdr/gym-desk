@@ -86,9 +86,15 @@ class SchemaTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "gym-", "GYM_", "GYM-COBRO"})
+    @ValueSource(strings = {"", "gym-", "GYM_"})
     void prefijoDeFolioInvalido_seRechaza(String prefijo) {
         assertRejected(CHECK_VIOLATION, () -> execute("INSERT INTO folio_secuencia (serie, prefijo) VALUES ('COBRO', '" + prefijo + "')"));
+    }
+
+    @Test
+    void prefijoDeFolioDeMasDe8Caracteres_seRechaza() {
+        assertRejected(STRING_TOO_LONG, () -> execute("INSERT INTO folio_secuencia (serie, prefijo) VALUES ('COBRO', 'GYM-COBRO')"));
+        assertDoesNotThrow(() -> execute("INSERT INTO folio_secuencia (serie, prefijo) VALUES ('VENTA', 'GYM-VENT')"));
     }
 
     @Test

@@ -122,7 +122,7 @@ Un contador por serie de folios. Solo existe la serie `COBRO`.
 | Columna | Tipo | Reglas |
 |---|---|---|
 | `serie` | `varchar(10)` | PK: `COBRO` |
-| `prefijo` | `varchar(20)` | obligatorio, de 1 a 8 letras mayúsculas, números o guiones, por ejemplo `GYM-` |
+| `prefijo` | `varchar(8)` | obligatorio, de 1 a 8 letras mayúsculas, números o guiones, por ejemplo `GYM-` |
 | `ultimo` | `bigint` | último número entregado, 0 al inicio |
 | `ancho` | `smallint` | dígitos con ceros a la izquierda, 4 por defecto; un número más largo se escribe completo, sin cortarse |
 
