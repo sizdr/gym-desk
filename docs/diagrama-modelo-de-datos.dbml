@@ -1,0 +1,100 @@
+// Sistema de gestión de gimnasio · diseño físico (PostgreSQL 16)
+// Corresponde a sql/reconstruccion/01_esquema.sql. Pegar en https://dbdiagram.io para generar el diagrama.
+
+Enum rol_usuario {
+  administrador
+  recepcion
+  caja
+}
+
+Enum tipo_cobro {
+  primera
+  renovacion_anticipada
+  renovacion_vencida
+  reactivacion
+}
+
+Table socio {
+  id bigint [pk, increment]
+  nombre varchar(100) [not null]
+  telefono char(10) [not null]
+  correo varchar(120) [unique]
+  fecha_alta date [not null]
+}
+
+Table plan_membresia {
+  id bigint [pk, increment]
+  nombre varchar(60) [not null, unique]
+  duracion_dias integer [not null]
+  precio "numeric(12,2)" [not null]
+  activo boolean [not null]
+  referencia_mensual_id bigint
+}
+
+Table metodo_pago {
+  id bigint [pk, increment]
+  nombre varchar(40) [not null, unique]
+  es_efectivo boolean [not null]
+  activo boolean [not null]
+}
+
+Table usuario {
+  id bigint [pk, increment]
+  nombre varchar(100) [not null]
+  nombre_usuario varchar(50) [not null, unique]
+  contrasena_hash varchar(255) [not null]
+  rol rol_usuario [not null]
+  activo boolean [not null]
+}
+
+Table pago {
+  id bigint [pk, increment]
+  folio varchar(30) [not null, unique]
+  socio_id bigint [not null]
+  usuario_id bigint [not null]
+  metodo_pago_id bigint [not null]
+  monto "numeric(12,2)" [not null]
+  efectivo_recibido "numeric(12,2)"
+  fecha_hora timestamptz [not null]
+  tipo_cobro tipo_cobro [not null]
+  operacion_id varchar(64) [unique]
+
+  indexes {
+    (id, socio_id) [unique]
+  }
+}
+
+Table membresia {
+  id bigint [pk, increment]
+  socio_id bigint [not null]
+  plan_id bigint [not null]
+  pago_id bigint [not null, unique]
+  fecha_inicio date [not null]
+  fecha_vencimiento date [not null]
+}
+
+Table configuracion {
+  id smallint [pk]
+  nombre_gimnasio varchar(100) [not null]
+  direccion varchar(200)
+  telefono varchar(30)
+  logotipo bytea
+  leyenda_recibo varchar(160)
+  moneda char(3) [not null]
+  dias_aviso integer [not null]
+  dias_baja_automatica integer [not null]
+}
+
+Table folio_secuencia {
+  serie varchar(10) [pk]
+  prefijo varchar(8) [not null]
+  ultimo bigint [not null]
+  ancho smallint [not null]
+}
+
+Ref: plan_membresia.referencia_mensual_id > plan_membresia.id
+Ref: pago.socio_id > socio.id
+Ref: pago.usuario_id > usuario.id
+Ref: pago.metodo_pago_id > metodo_pago.id
+Ref: membresia.plan_id > plan_membresia.id
+Ref: membresia.(pago_id, socio_id) - pago.(id, socio_id)
