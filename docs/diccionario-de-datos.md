@@ -1,8 +1,7 @@
 # Diccionario de datos
 
-Generado con `scripts/docs/generar-diccionario.sh` a partir de `sql/01_esquema.sql`: no se edita a mano.
-Tipos, nulos, claves, valores predeterminados y restricciones salen del catálogo de PostgreSQL; el significado,
-de los `COMMENT` del script. Las reglas que abarcan varias columnas están en [modelo-de-datos.md](modelo-de-datos.md).
+Describe las tablas de `sql/reconstruccion/01_esquema.sql`. El significado de cada atributo es el de su `COMMENT`
+en ese script. Las reglas que abarcan varias columnas están en [modelo-de-datos.md](modelo-de-datos.md).
 
 ## Tipos enumerados
 

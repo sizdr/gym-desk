@@ -77,14 +77,6 @@ Los scripts del proyecto, su orden y la matriz de evidencias están en [`sql/REA
 
 `configuracion` y `folio_secuencia` no se relacionan con otras tablas: las consulta el proceso de cobro.
 
-### Cómo se genera el diagrama
-
-```bash
-scripts/docs/generar-diagrama.sh
-```
-
-Levanta un PostgreSQL 16 temporal en Docker, aplica las migraciones en orden, lee tablas, columnas, claves, relaciones y tipos enumerados del catálogo de PostgreSQL (`scripts/docs/esquema.sql`) y los dibuja (`scripts/docs/diagrama.py`). Así el diagrama corresponde siempre con los scripts. La posición de cada tabla está en `diagrama.py`.
-
 ## Convenciones
 
 - **Nombres** en español, en singular y en `snake_case`.
