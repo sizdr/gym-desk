@@ -1,28 +1,20 @@
 package dev.gimnasio.sistemagimnasio.application.usecase.members;
 
 import dev.gimnasio.sistemagimnasio.application.port.out.MemberRepository;
-import dev.gimnasio.sistemagimnasio.application.port.out.MembershipRepository;
-import dev.gimnasio.sistemagimnasio.application.port.out.PlanRepository;
-import dev.gimnasio.sistemagimnasio.application.port.out.SettingsRepository;
 import dev.gimnasio.sistemagimnasio.application.shared.NotFoundException;
 import dev.gimnasio.sistemagimnasio.application.shared.ValidationException;
 import dev.gimnasio.sistemagimnasio.domain.member.Email;
 import dev.gimnasio.sistemagimnasio.domain.member.Member;
-import dev.gimnasio.sistemagimnasio.domain.member.Membership;
-import dev.gimnasio.sistemagimnasio.domain.member.MembershipRules;
 import dev.gimnasio.sistemagimnasio.domain.member.Phone;
-import dev.gimnasio.sistemagimnasio.domain.member.Plan;
-import dev.gimnasio.sistemagimnasio.domain.settings.GymSettings;
 import dev.gimnasio.sistemagimnasio.domain.shared.DomainException;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
-/** Lo que comparten los casos de uso del catálogo de socios. */
-final class MemberRules {
+/** Valida los datos y las operaciones del catálogo de socios antes de guardarlos. */
+final class MemberValidation {
     static final int MAX_NAME_LENGTH = 100;
     static final int MAX_EMAIL_LENGTH = 120;
     static final String NAME_REQUIRED = "Escribe el nombre completo.";
@@ -35,7 +27,7 @@ final class MemberRules {
     static final String NOT_FOUND = "El socio no existe.";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-    private MemberRules() {
+    private MemberValidation() {
     }
 
     /**
@@ -95,18 +87,8 @@ final class MemberRules {
         return new Member(currentId, name, new Phone(phone), parsedEmail, joinDate);
     }
 
-    static Member find(MemberRepository members, long id) {
+    static Member requireExisting(MemberRepository members, long id) {
         return members.findById(id).orElseThrow(() -> new NotFoundException(NOT_FOUND));
-    }
-
-    /** La fila del socio con su estado de hoy. */
-    static MemberRow row(Member member, MembershipRepository memberships, PlanRepository plans,
-                         SettingsRepository settings, LocalDate today) {
-        List<Membership> history = memberships.findByMember(member.id());
-        Membership latest = MembershipRules.latest(history).orElse(null);
-        String planName = latest == null ? null : plans.findById(latest.planId()).map(Plan::name).orElse(null);
-        GymSettings current = settings.get();
-        return MemberRows.of(member, latest, planName, today, current.warningDays(), current.autoDeactivationDays());
     }
 
     static void requireNoPayments(MemberRepository members, Member member) {

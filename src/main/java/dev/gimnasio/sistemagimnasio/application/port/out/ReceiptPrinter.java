@@ -1,6 +1,7 @@
 package dev.gimnasio.sistemagimnasio.application.port.out;
 
-import dev.gimnasio.sistemagimnasio.application.usecase.billing.MembershipReceipt;
+import dev.gimnasio.sistemagimnasio.application.readmodel.MembershipReceipt;
+
 
 /** Entrega el recibo impreso. Un fallo de la impresora llega como error técnico. */
 public interface ReceiptPrinter {

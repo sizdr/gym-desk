@@ -1,8 +1,8 @@
 package dev.gimnasio.sistemagimnasio.ui.members;
 
 import dev.gimnasio.sistemagimnasio.application.usecase.members.MemberRow;
-import dev.gimnasio.sistemagimnasio.application.usecase.members.MemberSort;
-import dev.gimnasio.sistemagimnasio.application.usecase.members.SearchMembersQuery;
+import dev.gimnasio.sistemagimnasio.application.readmodel.MemberSort;
+import dev.gimnasio.sistemagimnasio.application.readmodel.SearchMembersQuery;
 import dev.gimnasio.sistemagimnasio.domain.user.User;
 import dev.gimnasio.sistemagimnasio.ui.common.Background;
 import dev.gimnasio.sistemagimnasio.ui.common.ErrorReport;

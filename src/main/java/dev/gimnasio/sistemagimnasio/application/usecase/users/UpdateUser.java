@@ -30,27 +30,27 @@ public final class UpdateUser {
     public UserRow execute(User actor, long id, UpdateUserCommand command) {
         return transactions.inTransaction(() -> {
             authorizer.require(actor, Permission.MANAGE_USERS);
-            User current = UserRules.find(users, id);
+            User current = UserValidation.requireExisting(users, id);
             Map<String, String> errors = new LinkedHashMap<>();
-            String name = UserRules.name(command.name(), errors);
-            String username = UserRules.username(command.username(), id, users, errors);
-            UserRules.role(command.role(), errors);
-            if (command.role() != null && command.role() != Role.ADMINISTRADOR && UserRules.isLastActiveAdmin(current, users)) {
-                errors.put("role", UserRules.LAST_ADMIN);
+            String name = UserValidation.name(command.name(), errors);
+            String username = UserValidation.username(command.username(), id, users, errors);
+            UserValidation.role(command.role(), errors);
+            if (command.role() != null && command.role() != Role.ADMINISTRADOR && UserValidation.isLastActiveAdmin(current, users)) {
+                errors.put("role", UserValidation.LAST_ADMIN);
             }
             boolean changesPassword = command.newPassword() != null && !command.newPassword().isEmpty();
             if (changesPassword) {
-                UserRules.newPassword(command.newPassword(), command.newPasswordConfirmation(), "newPassword",
+                UserValidation.newPassword(command.newPassword(), command.newPasswordConfirmation(), "newPassword",
                         "newPasswordConfirmation", errors);
             }
-            UserRules.throwIfAny(errors);
+            UserValidation.throwIfAny(errors);
 
             User updated = new User(id, name, username, command.role(), current.active());
             users.update(updated);
             if (changesPassword) {
                 users.updatePasswordHash(id, hasher.hash(command.newPassword()));
             }
-            return UserRules.toRow(updated);
+            return UserRow.of(updated);
         });
     }
 }

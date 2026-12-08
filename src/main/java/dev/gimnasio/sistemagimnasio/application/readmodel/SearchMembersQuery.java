@@ -1,4 +1,4 @@
-package dev.gimnasio.sistemagimnasio.application.usecase.members;
+package dev.gimnasio.sistemagimnasio.application.readmodel;
 
 import dev.gimnasio.sistemagimnasio.domain.member.MemberStatus;
 
@@ -7,7 +7,7 @@ import dev.gimnasio.sistemagimnasio.domain.member.MemberStatus;
  *               más, del teléfono
  * @param status opcional: null no filtra
  * @param sort   opcional: VENCIMIENTO por defecto
- * @param limit  opcional: null devuelve todos
+ * @param limit  opcional, de 1 en adelante: null devuelve todos
  */
 public record SearchMembersQuery(String text, MemberStatus status, MemberSort sort, Integer limit) {
     public static SearchMembersQuery all() {

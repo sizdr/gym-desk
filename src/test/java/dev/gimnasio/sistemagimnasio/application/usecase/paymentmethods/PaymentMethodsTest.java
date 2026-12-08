@@ -77,7 +77,7 @@ class PaymentMethodsTest {
             assertEquals("Transferencia", item.name());
             assertTrue(item.active());
             assertFalse(item.cash());
-            assertEquals(item, PaymentMethodRules.toItem(methods.get(item.id())));
+            assertEquals(item, PaymentMethodItem.of(methods.get(item.id())));
         }
 
         @ParameterizedTest
@@ -172,7 +172,7 @@ class PaymentMethodsTest {
 
         @Test
         void siYaEstaEnEseEstado_noEscribe() {
-            assertEquals(PaymentMethodRules.toItem(vales), setActive.execute(admin, vales.id(), false));
+            assertEquals(PaymentMethodItem.of(vales), setActive.execute(admin, vales.id(), false));
             assertEquals(0, methods.writes);
         }
 

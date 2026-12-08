@@ -1,4 +1,4 @@
-package dev.gimnasio.sistemagimnasio.application.usecase.billing;
+package dev.gimnasio.sistemagimnasio.application.readmodel;
 
 import dev.gimnasio.sistemagimnasio.domain.shared.Money;
 

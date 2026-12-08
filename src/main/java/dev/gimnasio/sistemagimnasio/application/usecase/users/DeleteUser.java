@@ -26,7 +26,7 @@ public final class DeleteUser {
     public void execute(User actor, long id) {
         transactions.run(() -> {
             User actingUser = authorizer.require(actor, Permission.MANAGE_USERS);
-            User target = UserRules.find(users, id);
+            User target = UserValidation.requireExisting(users, id);
             if (target.id().equals(actingUser.id())) {
                 throw new DomainException(SELF);
             }
@@ -34,8 +34,8 @@ public final class DeleteUser {
                 throw new DomainException("No puedes eliminar a «" + target.name()
                         + "»: ya tiene cobros registrados. Desactívalo para que no pueda entrar.");
             }
-            if (UserRules.isLastActiveAdmin(target, users)) {
-                throw new DomainException(UserRules.LAST_ADMIN);
+            if (UserValidation.isLastActiveAdmin(target, users)) {
+                throw new DomainException(UserValidation.LAST_ADMIN);
             }
             users.delete(id);
         });

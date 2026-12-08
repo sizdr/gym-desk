@@ -29,16 +29,16 @@ public final class SetPaymentMethodActive {
     public PaymentMethodItem execute(User actor, long id, boolean active) {
         return transactions.inTransaction(() -> {
             authorizer.require(actor, Permission.MANAGE_SETTINGS);
-            PaymentMethod current = PaymentMethodRules.find(methods, id);
+            PaymentMethod current = PaymentMethodValidation.requireExisting(methods, id);
             if (current.active() == active) {
-                return PaymentMethodRules.toItem(current);
+                return PaymentMethodItem.of(current);
             }
             if (!active && methods.countActive() <= 1) {
-                throw new DomainException(PaymentMethodRules.LAST_ACTIVE);
+                throw new DomainException(PaymentMethodValidation.LAST_ACTIVE);
             }
             PaymentMethod updated = new PaymentMethod(id, current.name(), current.cash(), active);
             methods.update(updated);
-            return PaymentMethodRules.toItem(updated);
+            return PaymentMethodItem.of(updated);
         });
     }
 }

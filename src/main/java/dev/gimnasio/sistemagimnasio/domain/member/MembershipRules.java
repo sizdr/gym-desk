@@ -29,14 +29,6 @@ public final class MembershipRules {
         return -daysLeft >= autoDeactivationDays ? MemberStatus.BAJA : MemberStatus.VENCIDA;
     }
 
-    /** Si la actual no ha vencido, la nueva empieza cuando termina; si ya venció o no hay, el día del pago. */
-    public static LocalDate renewalStart(Membership latest, LocalDate paymentDay) {
-        if (latest != null && !latest.end().isBefore(paymentDay)) {
-            return latest.end();
-        }
-        return paymentDay;
-    }
-
     /** De la más antigua a la más reciente. */
     public static List<Deactivation> deactivations(List<Membership> memberships, LocalDate today, int autoDeactivationDays) {
         List<Membership> sorted = memberships.stream().sorted(Comparator.comparing(Membership::start)).toList();

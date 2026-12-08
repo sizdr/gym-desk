@@ -4,16 +4,13 @@ import dev.gimnasio.sistemagimnasio.application.port.out.PlanRepository;
 import dev.gimnasio.sistemagimnasio.application.shared.NotFoundException;
 import dev.gimnasio.sistemagimnasio.application.shared.ValidationException;
 import dev.gimnasio.sistemagimnasio.domain.member.Plan;
-import dev.gimnasio.sistemagimnasio.domain.member.PlanSavings;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
-/** Lo que comparten los casos de uso de planes. */
-final class PlanRules {
+/** Valida los datos y las operaciones de planes antes de guardarlos. */
+final class PlanValidation {
     static final String NAME_REQUIRED = "Escribe el nombre del plan.";
     static final String NAME_TOO_LONG = "Usa " + Plan.MAX_NAME_LENGTH + " caracteres o menos.";
     static final String NAME_TAKEN = "Ya existe un plan con ese nombre.";
@@ -23,7 +20,7 @@ final class PlanRules {
     static final String REFERENCE_INVALID = "Elige un plan de " + Plan.MONTHLY_DAYS + " días distinto de este.";
     static final String NOT_FOUND = "El plan ya no existe. Recarga la pantalla.";
 
-    private PlanRules() {
+    private PlanValidation() {
     }
 
     /**
@@ -59,34 +56,8 @@ final class PlanRules {
         return new Plan(currentId, name, days, command.price(), referenceId, active);
     }
 
-    static Plan find(PlanRepository plans, long id) {
+    static Plan requireExisting(PlanRepository plans, long id) {
         return plans.findById(id).orElseThrow(() -> new NotFoundException(NOT_FOUND));
-    }
-
-    static Map<Long, Plan> byId(PlanRepository plans) {
-        return plans.findAll().stream().collect(Collectors.toMap(Plan::id, Function.identity()));
-    }
-
-    static PlanRow toRow(Plan plan, Map<Long, Plan> byId) {
-        Plan reference = plan.referenceMonthlyPlanId() == null ? null : byId.get(plan.referenceMonthlyPlanId());
-        return new PlanRow(
-                plan.id(),
-                plan.name(),
-                plan.durationDays(),
-                plan.price(),
-                plan.active(),
-                plan.referenceMonthlyPlanId(),
-                reference == null ? null : reference.name(),
-                SavingsView.of(PlanSavings.of(plan.durationDays(), plan.price(), reference)));
-    }
-
-    /** La fila de un plan recién guardado, con su referencia leída de nuevo. */
-    static PlanRow toRow(Plan plan, PlanRepository plans) {
-        Map<Long, Plan> byId = new LinkedHashMap<>();
-        if (plan.referenceMonthlyPlanId() != null) {
-            plans.findById(plan.referenceMonthlyPlanId()).ifPresent(reference -> byId.put(reference.id(), reference));
-        }
-        return toRow(plan, byId);
     }
 
     private static boolean isValidReference(long referenceId, Long currentId, PlanRepository plans) {

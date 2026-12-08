@@ -5,15 +5,15 @@ import dev.gimnasio.sistemagimnasio.application.shared.NotFoundException;
 import dev.gimnasio.sistemagimnasio.application.shared.ValidationException;
 import dev.gimnasio.sistemagimnasio.domain.payment.PaymentMethod;
 
-/** Lo que comparten los casos de uso del catálogo de métodos de pago. */
-final class PaymentMethodRules {
+/** Valida los datos y las operaciones del catálogo de métodos de pago antes de guardarlos. */
+final class PaymentMethodValidation {
     static final String NAME_REQUIRED = "Escribe el nombre.";
     static final String NAME_TOO_LONG = "Usa " + PaymentMethod.MAX_NAME_LENGTH + " caracteres o menos.";
     static final String NAME_TAKEN = "Ya existe uno con ese nombre.";
     static final String NOT_FOUND = "El método de pago ya no existe. Recarga la pantalla.";
     static final String LAST_ACTIVE = "Deja al menos un método de pago.";
 
-    private PaymentMethodRules() {
+    private PaymentMethodValidation() {
     }
 
     /** @param excludeId el propio método al editarlo; null al crear */
@@ -31,11 +31,7 @@ final class PaymentMethodRules {
         return name;
     }
 
-    static PaymentMethod find(PaymentMethodRepository methods, long id) {
+    static PaymentMethod requireExisting(PaymentMethodRepository methods, long id) {
         return methods.findById(id).orElseThrow(() -> new NotFoundException(NOT_FOUND));
-    }
-
-    static PaymentMethodItem toItem(PaymentMethod method) {
-        return PaymentMethodItem.of(method);
     }
 }

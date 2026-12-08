@@ -25,13 +25,13 @@ public final class DeletePaymentMethod {
     public void execute(User actor, long id) {
         transactions.run(() -> {
             authorizer.require(actor, Permission.MANAGE_SETTINGS);
-            PaymentMethod method = PaymentMethodRules.find(methods, id);
+            PaymentMethod method = PaymentMethodValidation.requireExisting(methods, id);
             if (methods.isUsed(id)) {
                 throw new DomainException("No puedes eliminar «" + method.name()
                         + "»: ya se usó en cobros. Desactívalo para dejar de ofrecerlo.");
             }
             if (method.active() && methods.countActive() <= 1) {
-                throw new DomainException(PaymentMethodRules.LAST_ACTIVE);
+                throw new DomainException(PaymentMethodValidation.LAST_ACTIVE);
             }
             methods.delete(id);
         });

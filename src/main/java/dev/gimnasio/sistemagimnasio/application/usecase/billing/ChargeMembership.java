@@ -1,8 +1,8 @@
 package dev.gimnasio.sistemagimnasio.application.usecase.billing;
 
-import dev.gimnasio.sistemagimnasio.application.port.out.FolioSeriesRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.MemberRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.MembershipPaymentRepository;
+import dev.gimnasio.sistemagimnasio.application.port.out.MembershipPaymentRepository.NewCharge;
 import dev.gimnasio.sistemagimnasio.application.port.out.MembershipRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.PaymentMethodRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.PlanRepository;
@@ -12,20 +12,18 @@ import dev.gimnasio.sistemagimnasio.application.port.out.UserRepository;
 import dev.gimnasio.sistemagimnasio.application.shared.Authorizer;
 import dev.gimnasio.sistemagimnasio.application.shared.NotFoundException;
 import dev.gimnasio.sistemagimnasio.application.shared.ValidationException;
-import dev.gimnasio.sistemagimnasio.domain.billing.MembershipPayment;
-import dev.gimnasio.sistemagimnasio.domain.member.Membership;
-import dev.gimnasio.sistemagimnasio.domain.payment.FolioSeries;
 import dev.gimnasio.sistemagimnasio.domain.user.Permission;
 import dev.gimnasio.sistemagimnasio.domain.user.User;
 
 import java.time.Clock;
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Cobra una membresía. Tomar el folio, guardar el pago y guardar la membresía van en una sola transacción: si algo
- * falla no queda nada a medias ni se pierde el número de folio. Con un {@code operationId} ya registrado devuelve el
+ * Cobra una membresía. Aquí se revisan el permiso y todos los datos del formulario; el folio, el pago y la membresía
+ * los guarda {@link MembershipPaymentRepository#register} en la misma transacción: si algo falla no queda nada a
+ * medias ni se pierde el número de folio. Con un {@code operationId} ya registrado devuelve el
  * cobro original con {@code repeated = true} en lugar de cobrar otra vez.
  */
 public final class ChargeMembership {
@@ -33,8 +31,6 @@ public final class ChargeMembership {
 
     private final ChargeDraft.Sources sources;
     private final MembershipPaymentRepository payments;
-    private final MembershipRepository memberships;
-    private final FolioSeriesRepository folioSeries;
     private final PaymentReader reader;
     private final TransactionRunner transactions;
     private final Authorizer authorizer;
@@ -42,13 +38,10 @@ public final class ChargeMembership {
 
     public ChargeMembership(MemberRepository members, MembershipRepository memberships, PlanRepository plans,
                             PaymentMethodRepository methods, SettingsRepository settings,
-                            MembershipPaymentRepository payments, FolioSeriesRepository folioSeries,
-                            UserRepository users, TransactionRunner transactions, Authorizer authorizer,
-                            Clock clock) {
+                            MembershipPaymentRepository payments, UserRepository users,
+                            TransactionRunner transactions, Authorizer authorizer, Clock clock) {
         this.sources = new ChargeDraft.Sources(members, memberships, plans, methods, settings);
         this.payments = Objects.requireNonNull(payments, "payments");
-        this.memberships = memberships;
-        this.folioSeries = Objects.requireNonNull(folioSeries, "folioSeries");
         this.reader = new PaymentReader(payments, memberships, members, plans, methods, users);
         this.transactions = Objects.requireNonNull(transactions, "transactions");
         this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
@@ -67,8 +60,7 @@ public final class ChargeMembership {
                 return result(previous.get(), true);
             }
 
-            LocalDateTime now = LocalDateTime.now(clock);
-            ChargeDraft draft = ChargeDraft.evaluate(command, now.toLocalDate(), sources);
+            ChargeDraft draft = ChargeDraft.evaluate(command, LocalDate.now(clock), sources);
             if (draft.memberMissing()) {
                 throw new NotFoundException(ChargeDraft.MEMBER_NOT_FOUND);
             }
@@ -76,11 +68,9 @@ public final class ChargeMembership {
                 throw new ValidationException(draft.errors());
             }
 
-            MembershipPayment payment = MembershipPayment.charge(folioSeries.next(FolioSeries.MEMBERSHIP_PAYMENTS),
-                    now, draft.member().id(), draft.plan(), draft.method(), draft.cashReceived(), actingUser.id());
-            MembershipPayment saved = payments.insert(payment, draft.kind(), operationId);
-            memberships.insert(Membership.begin(draft.member().id(), draft.plan(), saved.id(), draft.start()));
-            return result(saved.id(), false);
+            long paymentId = payments.register(new NewCharge(draft.member().id(), draft.plan().id(),
+                    draft.method().id(), draft.cashReceived(), command.start(), actingUser.id(), operationId));
+            return result(paymentId, false);
         });
     }
 

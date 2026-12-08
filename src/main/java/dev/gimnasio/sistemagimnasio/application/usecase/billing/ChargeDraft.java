@@ -2,6 +2,8 @@ package dev.gimnasio.sistemagimnasio.application.usecase.billing;
 
 import dev.gimnasio.sistemagimnasio.application.port.out.MemberRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.MembershipRepository;
+import dev.gimnasio.sistemagimnasio.application.port.out.MembershipRepository.ChargePeriod;
+import dev.gimnasio.sistemagimnasio.application.port.out.MembershipRepository.Standing;
 import dev.gimnasio.sistemagimnasio.application.port.out.PaymentMethodRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.PlanRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.SettingsRepository;
@@ -10,7 +12,6 @@ import dev.gimnasio.sistemagimnasio.application.usecase.members.MemberRows;
 import dev.gimnasio.sistemagimnasio.domain.billing.ChargeKind;
 import dev.gimnasio.sistemagimnasio.domain.member.Member;
 import dev.gimnasio.sistemagimnasio.domain.member.Membership;
-import dev.gimnasio.sistemagimnasio.domain.member.MembershipRules;
 import dev.gimnasio.sistemagimnasio.domain.member.Plan;
 import dev.gimnasio.sistemagimnasio.domain.payment.PaymentMethod;
 import dev.gimnasio.sistemagimnasio.domain.settings.GymSettings;
@@ -19,7 +20,6 @@ import dev.gimnasio.sistemagimnasio.domain.shared.Money;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -121,24 +121,19 @@ record ChargeDraft(
         LocalDate start = null;
         LocalDate end = null;
         if (member != null) {
-            List<Membership> history = sources.memberships().findByMember(member.id());
-            Membership latest = MembershipRules.latest(history).orElse(null);
+            Standing standing = sources.memberships().findStanding(member.id(), today).orElse(null);
+            Membership latest = standing == null ? null : standing.latest();
             String latestPlanName = latest == null ? null
                     : sources.plans().findById(latest.planId()).map(Plan::name).orElse(null);
-            memberRow = MemberRows.of(member, latest, latestPlanName, today, settings.warningDays(),
-                    settings.autoDeactivationDays());
-            kind = ChargeKind.forStatus(memberRow.status());
-            if (kind == ChargeKind.PRIMERA) {
-                start = command.start() == null ? today : command.start();
-                if (start.isBefore(member.joinDate())) {
-                    errors.put("start", "El inicio no puede ser anterior a la fecha de alta ("
-                            + member.joinDate().format(DAY) + ").");
-                }
-            } else {
-                start = MembershipRules.renewalStart(latest, today);
-            }
-            if (plan != null) {
-                end = start.plusDays(plan.durationDays());
+            memberRow = MemberRows.of(member, standing, latestPlanName, today, settings.autoDeactivationDays());
+            ChargePeriod period = sources.memberships().chargePeriod(member.id(), plan == null ? null : plan.id(),
+                    command.start(), today);
+            kind = period.kind();
+            start = period.start();
+            end = period.end();
+            if (kind == ChargeKind.PRIMERA && start.isBefore(member.joinDate())) {
+                errors.put("start", "El inicio no puede ser anterior a la fecha de alta ("
+                        + member.joinDate().format(DAY) + ").");
             }
         }
 

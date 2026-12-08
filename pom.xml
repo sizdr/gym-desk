@@ -112,6 +112,19 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- El SQL de los repositorios (SqlFiles). sql/reconstruccion no lo usa la aplicación. -->
+            <resource>
+                <directory>sql</directory>
+                <targetPath>sql</targetPath>
+                <includes>
+                    <include>aplicacion/*/*.sql</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

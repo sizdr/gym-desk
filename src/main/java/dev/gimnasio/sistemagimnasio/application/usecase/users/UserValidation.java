@@ -10,8 +10,8 @@ import dev.gimnasio.sistemagimnasio.domain.user.User;
 import java.util.Map;
 import java.util.Objects;
 
-/** Lo que comparten los casos de uso de usuarios. Cada método agrega su error al mapa del formulario. */
-final class UserRules {
+/** Valida los datos y las operaciones de usuarios. Los métodos de campo agregan su error al mapa del formulario. */
+final class UserValidation {
     static final String NAME_REQUIRED = "Escribe el nombre de la persona.";
     static final String NAME_TOO_LONG = "Usa " + User.MAX_NAME_LENGTH + " caracteres o menos.";
     static final String USERNAME_REQUIRED = "Escribe el nombre de usuario.";
@@ -26,7 +26,7 @@ final class UserRules {
     static final String LAST_ADMIN = "Debe quedar al menos un administrador activo.";
     static final String NOT_FOUND = "El usuario ya no existe. Recarga la pantalla.";
 
-    private UserRules() {
+    private UserValidation() {
     }
 
     /** @return el nombre recortado */
@@ -42,7 +42,7 @@ final class UserRules {
 
     /**
      * @param currentId el propio usuario al editarlo; null al crear
-     * @return el usuario normalizado (recortado y en minúsculas)
+     * @return el usuario normali<zado (recortado y en minúsculas)
      */
     static String username(String raw, Long currentId, UserRepository users, Map<String, String> errors) {
         String username = raw == null ? "" : User.normalizeUsername(raw);
@@ -88,15 +88,11 @@ final class UserRules {
         }
     }
 
-    static User find(UserRepository users, long id) {
+    static User requireExisting(UserRepository users, long id) {
         return users.findById(id).orElseThrow(() -> new NotFoundException(NOT_FOUND));
     }
 
     static boolean isLastActiveAdmin(User user, UserRepository users) {
         return user.active() && user.role() == Role.ADMINISTRADOR && users.countActiveAdmins() <= 1;
-    }
-
-    static UserRow toRow(User user) {
-        return new UserRow(user.id(), user.name(), user.username(), user.role(), user.active());
     }
 }

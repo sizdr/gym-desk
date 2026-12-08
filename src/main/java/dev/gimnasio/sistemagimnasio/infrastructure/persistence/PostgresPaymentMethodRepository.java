@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import static dev.gimnasio.sistemagimnasio.infrastructure.persistence.SqlFiles.sql;
+
 public final class PostgresPaymentMethodRepository implements PaymentMethodRepository {
     private final Jdbi jdbi;
 
@@ -20,12 +22,7 @@ public final class PostgresPaymentMethodRepository implements PaymentMethodRepos
 
     @Override
     public List<PaymentMethod> findAll(boolean includeInactive) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT id, nombre, es_efectivo, activo
-                        FROM metodo_pago
-                        WHERE activo OR :includeInactive
-                        ORDER BY LOWER(nombre), id
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("metodos_pago/buscar_todos"))
                 .bind("includeInactive", includeInactive)
                 .map(PostgresPaymentMethodRepository::map)
                 .list());
@@ -33,11 +30,7 @@ public final class PostgresPaymentMethodRepository implements PaymentMethodRepos
 
     @Override
     public Optional<PaymentMethod> findById(long id) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT id, nombre, es_efectivo, activo
-                        FROM metodo_pago
-                        WHERE id = :id
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("metodos_pago/buscar_por_id"))
                 .bind("id", id)
                 .map(PostgresPaymentMethodRepository::map)
                 .findOne());
@@ -45,14 +38,7 @@ public final class PostgresPaymentMethodRepository implements PaymentMethodRepos
 
     @Override
     public boolean existsByName(String name, Long excludeId) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT EXISTS (
-                            SELECT 1
-                            FROM metodo_pago
-                            WHERE LOWER(nombre) = LOWER(:nombre)
-                              AND (CAST(:excludeId AS BIGINT) IS NULL OR id <> CAST(:excludeId AS BIGINT))
-                        )
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("metodos_pago/existe_nombre"))
                 .bind("nombre", name)
                 .bind("excludeId", excludeId)
                 .mapTo(Boolean.class)
@@ -61,21 +47,14 @@ public final class PostgresPaymentMethodRepository implements PaymentMethodRepos
 
     @Override
     public int countActive() {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT COUNT(*)
-                        FROM metodo_pago
-                        WHERE activo
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("metodos_pago/contar_activos"))
                 .mapTo(Integer.class)
                 .one());
     }
 
     @Override
     public PaymentMethod insert(PaymentMethod method) {
-        long id = jdbi.withHandle(handle -> handle.createUpdate("""
-                        INSERT INTO metodo_pago (nombre, es_efectivo, activo)
-                        VALUES (:nombre, :efectivo, :activo)
-                        """)
+        long id = jdbi.withHandle(handle -> handle.createUpdate(sql("metodos_pago/insertar"))
                 .bind("nombre", method.name())
                 .bind("efectivo", method.cash())
                 .bind("activo", method.active())
@@ -87,13 +66,7 @@ public final class PostgresPaymentMethodRepository implements PaymentMethodRepos
 
     @Override
     public void update(PaymentMethod method) {
-        int updated = jdbi.withHandle(handle -> handle.createUpdate("""
-                        UPDATE metodo_pago
-                        SET nombre      = :nombre,
-                            es_efectivo = :efectivo,
-                            activo      = :activo
-                        WHERE id = :id
-                        """)
+        int updated = jdbi.withHandle(handle -> handle.createUpdate(sql("metodos_pago/actualizar"))
                 .bind("id", method.id())
                 .bind("nombre", method.name())
                 .bind("efectivo", method.cash())
@@ -106,9 +79,7 @@ public final class PostgresPaymentMethodRepository implements PaymentMethodRepos
 
     @Override
     public boolean isUsed(long id) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT EXISTS (SELECT 1 FROM pago WHERE metodo_pago_id = :id)
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("metodos_pago/tiene_cobros"))
                 .bind("id", id)
                 .mapTo(Boolean.class)
                 .one());
@@ -116,10 +87,7 @@ public final class PostgresPaymentMethodRepository implements PaymentMethodRepos
 
     @Override
     public void delete(long id) {
-        jdbi.useHandle(handle -> handle.createUpdate("""
-                        DELETE FROM metodo_pago
-                        WHERE id = :id
-                        """)
+        jdbi.useHandle(handle -> handle.createUpdate(sql("metodos_pago/eliminar"))
                 .bind("id", id)
                 .execute());
     }

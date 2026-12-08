@@ -1,8 +1,9 @@
 package dev.gimnasio.sistemagimnasio.infrastructure.persistence;
 
 import com.zaxxer.hikari.HikariDataSource;
+import dev.gimnasio.sistemagimnasio.application.readmodel.PaymentRow;
+import dev.gimnasio.sistemagimnasio.application.readmodel.SearchMembersQuery;
 import dev.gimnasio.sistemagimnasio.application.shared.Authorizer;
-import dev.gimnasio.sistemagimnasio.application.usecase.billing.PaymentRow;
 import dev.gimnasio.sistemagimnasio.application.usecase.members.MemberRow;
 import dev.gimnasio.sistemagimnasio.application.usecase.members.MemberRows;
 import dev.gimnasio.sistemagimnasio.application.usecase.summary.DaySummary;
@@ -85,8 +86,9 @@ class DemoDataTest {
 
     private Map<MemberStatus, List<String>> byStatus() {
         LocalDate today = LocalDate.now();
-        List<MemberRow> rows = MemberRows.all(new PostgresMemberRepository(jdbi), new PostgresMembershipRepository(jdbi),
-                new PostgresPlanRepository(jdbi), new PostgresSettingsRepository(jdbi).get(), today);
+        List<MemberRow> rows = MemberRows.of(
+                new PostgresMemberRepository(jdbi).search(SearchMembersQuery.all(), today).members(), today,
+                new PostgresSettingsRepository(jdbi).get().autoDeactivationDays());
         Map<MemberStatus, List<String>> grouped = new EnumMap<>(MemberStatus.class);
         rows.stream().sorted(java.util.Comparator.comparing(MemberRow::fullName))
                 .forEach(row -> grouped.computeIfAbsent(row.status(), s -> new java.util.ArrayList<>()).add(row.fullName()));

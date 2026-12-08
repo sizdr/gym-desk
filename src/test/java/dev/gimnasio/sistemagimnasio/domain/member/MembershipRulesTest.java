@@ -4,7 +4,6 @@ import dev.gimnasio.sistemagimnasio.domain.shared.Money;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -90,79 +89,6 @@ class MembershipRulesTest {
     }
 
 
-    @Test
-    void renovarAntesDeVencer_sumaElPeriodoAlFinalDelActual() {
-        Membership current = endingOn(TODAY.plusDays(3));
-        assertEquals(current.end(), MembershipRules.renewalStart(current, TODAY));
-    }
-
-    @Test
-    void renovarElMismoDiaDelVencimiento_empiezaEseDia() {
-        assertEquals(TODAY, MembershipRules.renewalStart(endingOn(TODAY), TODAY));
-    }
-
-    @Test
-    void renovarUnDiaDespuesDeVencer_empiezaElDiaDelPago() {
-        assertEquals(TODAY, MembershipRules.renewalStart(endingOn(TODAY.minusDays(1)), TODAY));
-    }
-
-    @Test
-    void renovarVencidaJustoAntesDeLaBaja_empiezaElDiaDelPago() {
-        assertEquals(TODAY, MembershipRules.renewalStart(endingOn(TODAY.minusDays(AUTO_DEACTIVATION_DAYS - 1)), TODAY));
-    }
-
-    @Test
-    void reactivarDesdeBaja_empiezaElDiaDelPago() {
-        assertEquals(TODAY, MembershipRules.renewalStart(endingOn(TODAY.minusDays(AUTO_DEACTIVATION_DAYS + 10)), TODAY));
-    }
-
-    @Test
-    void primeraMembresia_empiezaElDiaDelPago() {
-        assertEquals(TODAY, MembershipRules.renewalStart(null, TODAY));
-    }
-
-    @Test
-    void renovarConUnaMembresiaYaAdelantada_seSumaAlFinalDeLaMasLejana() {
-        Membership actual = between(TODAY.minusDays(20), TODAY.plusDays(10));
-        Membership adelantada = between(TODAY.plusDays(10), TODAY.plusDays(40));
-        assertEquals(adelantada.end(),
-                MembershipRules.renewalStart(MembershipRules.latest(List.of(actual, adelantada)).orElseThrow(), TODAY));
-    }
-
-    @Test
-    void renovarPorAdelantadoMuchasVeces_noPierdeNingunDia() {
-        Random random = new Random(20261104L);
-        int[] durations = {1, 30, 90, 180, 365};
-        LocalDate firstStart = LocalDate.of(2026, 1, 1);
-        Membership current = Membership.begin(1, MENSUAL, 1, firstStart);
-        long paidDays = MENSUAL.durationDays();
-
-        for (int i = 0; i < 300; i++) {
-            long length = ChronoUnit.DAYS.between(current.start(), current.end());
-            LocalDate payDay = current.start().plusDays(random.nextInt((int) length + 1));
-            Plan plan = new Plan(2L, "Plan", durations[random.nextInt(durations.length)], Money.of("100"), null, true);
-
-            current = Membership.begin(1, plan, 1, MembershipRules.renewalStart(current, payDay));
-            paidDays += plan.durationDays();
-        }
-        assertEquals(firstStart.plusDays(paidDays), current.end());
-    }
-
-    @Test
-    void pagarVencido_cubreElPlanCompletoDesdeElDiaDelPago() {
-        Membership vencida = endingOn(TODAY.minusDays(12));
-        Membership nueva = Membership.begin(1, MENSUAL, 1, MembershipRules.renewalStart(vencida, TODAY));
-        assertEquals(TODAY, nueva.start());
-        assertEquals(TODAY.plusDays(30), nueva.end());
-    }
-
-    @Test
-    void cobrarUnMensualASocioVencido_loDejaVigente() {
-        Membership vencida = endingOn(TODAY.minusDays(AUTO_DEACTIVATION_DAYS - 1));
-        Membership nueva = Membership.begin(1, MENSUAL, 1, MembershipRules.renewalStart(vencida, TODAY));
-        assertEquals(VIGENTE, statusOn(List.of(vencida, nueva), TODAY));
-    }
-
 
     @Test
     void cicloCompleto_altaCobroAvisoVencimientoBajaYReactivacion() {
@@ -170,8 +96,7 @@ class MembershipRulesTest {
         List<Membership> history = new ArrayList<>();
         assertEquals(SIN_MEMBRESIA, statusOn(history, joined));
 
-        history.add(Membership.begin(1, MENSUAL, 1,
-                MembershipRules.renewalStart(null, joined)));
+        history.add(Membership.begin(1, MENSUAL, 1, joined));
         LocalDate end = LocalDate.of(2026, 2, 9);
         assertEquals(end, history.getFirst().end());
         assertEquals(VIGENTE, statusOn(history, joined));
@@ -186,8 +111,7 @@ class MembershipRulesTest {
         LocalDate payDay = end.plusDays(45);
         assertEquals(List.of(new Deactivation(end, null)), MembershipRules.deactivations(history, payDay, AUTO_DEACTIVATION_DAYS));
 
-        history.add(Membership.begin(1, MENSUAL, 1,
-                MembershipRules.renewalStart(MembershipRules.latest(history).orElse(null), payDay)));
+        history.add(Membership.begin(1, MENSUAL, 1, payDay));
         assertEquals(VIGENTE, statusOn(history, payDay));
         assertEquals(List.of(new Deactivation(end, payDay)), MembershipRules.deactivations(history, payDay, AUTO_DEACTIVATION_DAYS));
     }

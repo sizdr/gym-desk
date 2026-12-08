@@ -1,6 +1,8 @@
 package dev.gimnasio.sistemagimnasio.infrastructure.persistence;
 
 import dev.gimnasio.sistemagimnasio.application.port.out.MembershipRepository;
+import dev.gimnasio.sistemagimnasio.domain.billing.ChargeKind;
+import dev.gimnasio.sistemagimnasio.domain.member.MemberStatus;
 import dev.gimnasio.sistemagimnasio.domain.member.Membership;
 import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.core.statement.StatementContext;
@@ -9,8 +11,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+
+import static dev.gimnasio.sistemagimnasio.infrastructure.persistence.SqlFiles.sql;
 
 public final class PostgresMembershipRepository implements MembershipRepository {
     private final Jdbi jdbi;
@@ -21,56 +26,45 @@ public final class PostgresMembershipRepository implements MembershipRepository 
 
     @Override
     public List<Membership> findByMember(long memberId) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT id, socio_id, plan_id, pago_id, fecha_inicio, fecha_vencimiento
-                        FROM membresia
-                        WHERE socio_id = :socio
-                        ORDER BY fecha_inicio, id
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("membresias/buscar_por_socio"))
                 .bind("socio", memberId)
                 .map(PostgresMembershipRepository::map)
                 .list());
     }
 
     @Override
-    public List<Membership> findLatestPerMember() {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT DISTINCT ON (socio_id) id, socio_id, plan_id, pago_id, fecha_inicio, fecha_vencimiento
-                        FROM membresia
-                        ORDER BY socio_id, fecha_vencimiento DESC, id DESC
-                        """)
-                .map(PostgresMembershipRepository::map)
-                .list());
+    public Optional<Standing> findStanding(long memberId, LocalDate date) {
+        return jdbi.withHandle(handle -> handle.createQuery(sql("membresias/vigencia_de_socio"))
+                .bind("socio", memberId)
+                .bind("fecha", date)
+                .map(PostgresMembershipRepository::mapStanding)
+                .findOne());
+    }
+
+    @Override
+    public ChargePeriod chargePeriod(long memberId, Long planId, LocalDate start, LocalDate date) {
+        return jdbi.withHandle(handle -> handle.createQuery(sql("membresias/periodo_del_cobro"))
+                .bind("socio", memberId)
+                .bind("plan", planId)
+                .bind("inicio", start)
+                .bind("fecha", date)
+                .map((rs, ctx) -> new ChargePeriod(
+                        ChargeKind.valueOf(rs.getString("tipo").toUpperCase(Locale.ROOT)),
+                        rs.getObject("inicio", LocalDate.class),
+                        rs.getObject("vencimiento", LocalDate.class)))
+                .one());
     }
 
     @Override
     public Optional<Membership> findByPayment(long paymentId) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT id, socio_id, plan_id, pago_id, fecha_inicio, fecha_vencimiento
-                        FROM membresia
-                        WHERE pago_id = :pago
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("membresias/buscar_por_cobro"))
                 .bind("pago", paymentId)
                 .map(PostgresMembershipRepository::map)
                 .findOne());
     }
 
-    @Override
-    public Membership insert(Membership membership) {
-        long id = jdbi.withHandle(handle -> handle.createUpdate("""
-                        INSERT INTO membresia (socio_id, plan_id, pago_id, fecha_inicio, fecha_vencimiento)
-                        VALUES (:socio, :plan, :pago, :inicio, :vencimiento)
-                        """)
-                .bind("socio", membership.memberId())
-                .bind("plan", membership.planId())
-                .bind("pago", membership.paymentId())
-                .bind("inicio", membership.start())
-                .bind("vencimiento", membership.end())
-                .executeAndReturnGeneratedKeys("id")
-                .mapTo(Long.class)
-                .one());
-        return new Membership(id, membership.memberId(), membership.planId(), membership.paymentId(),
-                membership.start(), membership.end());
+    private static Standing mapStanding(ResultSet rs, StatementContext ctx) throws SQLException {
+        return new Standing(map(rs, ctx), MemberStatus.valueOf(rs.getString("estado")));
     }
 
     private static Membership map(ResultSet rs, StatementContext ctx) throws SQLException {

@@ -24,8 +24,8 @@ public final class CreatePaymentMethod {
     public PaymentMethodItem execute(User actor, PaymentMethodCommand command) {
         return transactions.inTransaction(() -> {
             authorizer.require(actor, Permission.MANAGE_SETTINGS);
-            String name = PaymentMethodRules.validName(methods, command.name(), null);
-            return PaymentMethodRules.toItem(methods.insert(new PaymentMethod(null, name, command.cash(), true)));
+            String name = PaymentMethodValidation.validName(methods, command.name(), null);
+            return PaymentMethodItem.of(methods.insert(new PaymentMethod(null, name, command.cash(), true)));
         });
     }
 }

@@ -25,10 +25,10 @@ public final class UpdatePlan {
     public PlanRow execute(User actor, long id, PlanCommand command) {
         return transactions.inTransaction(() -> {
             authorizer.require(actor, Permission.MANAGE_PLANS);
-            Plan current = PlanRules.find(plans, id);
-            Plan updated = PlanRules.validPlan(command, id, current.active(), plans);
+            Plan current = PlanValidation.requireExisting(plans, id);
+            Plan updated = PlanValidation.validPlan(command, id, current.active(), plans);
             plans.update(updated);
-            return PlanRules.toRow(updated, plans);
+            return PlanRow.of(updated, plans);
         });
     }
 }

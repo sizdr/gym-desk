@@ -29,17 +29,22 @@ public final class CreateUser {
     public UserRow execute(User actor, CreateUserCommand command) {
         return transactions.inTransaction(() -> {
             authorizer.require(actor, Permission.MANAGE_USERS);
-            Map<String, String> errors = new LinkedHashMap<>();
-            String name = UserRules.name(command.name(), errors);
-            String username = UserRules.username(command.username(), null, users, errors);
-            UserRules.role(command.role(), errors);
-            UserRules.password(command.password(), command.passwordConfirmation(), "password",
-                    "passwordConfirmation", errors);
-            UserRules.throwIfAny(errors);
-
-            User created = users.insert(new User(null, name, username, command.role(), true),
-                    hasher.hash(command.password()));
-            return UserRules.toRow(created);
+            return create(command, users, hasher);
         });
+    }
+
+    /** Valida y guarda, sin revisar permisos: quien lo llama ya comprobó que se puede crear. */
+    static UserRow create(CreateUserCommand command, UserRepository users, PasswordHasher hasher) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        String name = UserValidation.name(command.name(), errors);
+        String username = UserValidation.username(command.username(), null, users, errors);
+        UserValidation.role(command.role(), errors);
+        UserValidation.password(command.password(), command.passwordConfirmation(), "password",
+                "passwordConfirmation", errors);
+        UserValidation.throwIfAny(errors);
+
+        User created = users.insert(new User(null, name, username, command.role(), true),
+                hasher.hash(command.password()));
+        return UserRow.of(created);
     }
 }

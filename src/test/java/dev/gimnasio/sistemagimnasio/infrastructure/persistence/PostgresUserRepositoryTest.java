@@ -74,6 +74,17 @@ class PostgresUserRepositoryTest {
     }
 
     @Test
+    void todos_primeroLosActivos_luegoPorNombre_sinDistinguirMayusculasNiAcentos() {
+        insert("Zoe Ramos", "zoe", "caja", true, "h1");
+        insert("Ángel Soto", "angel", "recepcion", true, "h2");
+        insert("Beto Ruiz", "beto", "caja", false, "h3");
+        insert("ana Admin", "ana", "administrador", true, "h4");
+
+        assertEquals(List.of("ana Admin", "Ángel Soto", "Zoe Ramos", "Beto Ruiz"),
+                repository.findAll().stream().map(User::name).toList());
+    }
+
+    @Test
     void usuarioDesactivado_seDevuelveIgual_paraQueElCasoDeUsoDecida() {
         insert("Pedro Ruiz", "pedro", "recepcion", false, "hash-de-pedro");
         assertFalse(repository.findCredentialsByUsername("pedro").orElseThrow().user().active());

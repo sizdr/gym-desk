@@ -5,7 +5,7 @@ import dev.gimnasio.sistemagimnasio.application.port.out.UserRepository;
 import dev.gimnasio.sistemagimnasio.domain.user.Role;
 import dev.gimnasio.sistemagimnasio.domain.user.User;
 
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -81,7 +81,11 @@ public final class InMemoryUsers implements UserRepository {
     @Override
     public List<User> findAll() {
         guard.check("findAll");
-        return new ArrayList<>(byId.values());
+        return byId.values().stream()
+                .sorted(Comparator.comparing((User user) -> !user.active())
+                        .thenComparing(user -> user.name().toLowerCase())
+                        .thenComparing(User::id))
+                .toList();
     }
 
     @Override

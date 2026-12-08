@@ -23,7 +23,7 @@ public final class CreatePlan {
     public PlanRow execute(User actor, PlanCommand command) {
         return transactions.inTransaction(() -> {
             authorizer.require(actor, Permission.MANAGE_PLANS);
-            return PlanRules.toRow(plans.insert(PlanRules.validPlan(command, null, true, plans)), plans);
+            return PlanRow.of(plans.insert(PlanValidation.validPlan(command, null, true, plans)), plans);
         });
     }
 }

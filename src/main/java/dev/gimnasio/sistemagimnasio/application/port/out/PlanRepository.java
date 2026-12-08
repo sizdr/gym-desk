@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface PlanRepository {
-    /** Activos e inactivos, sin orden garantizado. */
+    /** Primero los activos; en cada grupo, del más corto al más largo y luego por nombre sin distinguir mayúsculas. */
     List<Plan> findAll();
 
     Optional<Plan> findById(long id);
