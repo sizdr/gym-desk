@@ -78,7 +78,7 @@ Contraseñas y hashes no aparecen en `toString()` (se muestran como `***`) y nin
 |---|---|
 | `MemberStatus` | `SIN_MEMBRESIA`, `VIGENTE`, `POR_VENCER`, `VENCIDA`, `BAJA` |
 | `ChargeKind` | `PRIMERA` (empieza hoy), `RENOVACION_ANTICIPADA` (empieza el día en que termina la vigencia actual), `RENOVACION_VENCIDA` (empieza hoy), `REACTIVACION` (estaba en baja; empieza hoy) |
-| `MemberSort` | `VENCIMIENTO`, `VENCIMIENTO_DESC`, `NOMBRE` |
+| `MemberSort` | `VENCIMIENTO`, `NOMBRE` |
 
 ### `MemberRow`
 
@@ -203,7 +203,7 @@ Sin `actor` ni permiso: se usa también en la pantalla de acceso, antes de inici
 
 ### `GetDaySummary` · Tablero · *implementado*
 
-Permiso: `VIEW_DAILY_SUMMARY`. Es el módulo de control de vigencias: calcula el estado de cada socio con las mismas reglas que `SearchMembers` (`MemberRows.all`), así que el tablero y la lista de Socios nunca se contradicen. La función `fn_estado_socio` de la base da el mismo resultado en cada límite (`FnEstadoSocioTest`).
+Permiso: `VIEW_DAILY_SUMMARY`. Es el módulo de control de vigencias: calcula el estado de cada socio con la misma consulta que `SearchMembers`, así que el tablero y la lista de Socios nunca se contradicen. El estado lo da la función `fn_estado_socio` de la base, y coincide con `MembershipRules` en cada límite (`FnEstadoSocioTest`).
 
 **Entrada:** solo `actor`.
 
@@ -243,10 +243,9 @@ Permiso: `VIEW_MEMBERS`. Lo usan la pantalla Socios, la búsqueda rápida del en
 Órdenes:
 
 - `VENCIMIENTO`: primero los cubiertos, del vencimiento más próximo al más lejano; luego vencidos y bajas, del vencimiento más reciente al más antiguo; al final, sin membresía.
-- `VENCIMIENTO_DESC`: del vencimiento más lejano al más antiguo; sin membresía al final.
 - `NOMBRE`: alfabético.
 
-Los empates se ordenan por nombre.
+Los empates se ordenan por nombre. El texto, el estado, el orden y el límite los resuelve la base con `sql/aplicacion/socios/buscar.sql`.
 
 **Salida:** `MemberSearchResult`
 
@@ -324,7 +323,7 @@ No hay una pantalla propia: la especificación muestra las bajas en el filtro `B
 
 ## Cobro de membresías · *implementado*
 
-Los casos de uso están en `application/usecase/billing/`; `MemberRow` y `MemberRows` (que lo arma con `MembershipRules`) en `application/usecase/members/`, para reutilizarlos en Socios. Todavía no están en `UseCases` de la UI: los conecta quien hace la UI.
+Los casos de uso están en `application/usecase/billing/`; `MemberRow` y `MemberRows` (que lo arma con el estado que da `MembershipRepository`) en `application/usecase/members/`, para reutilizarlos en Socios. Todavía no están en `UseCases` de la UI: los conecta quien hace la UI.
 
 El tipo de cobro (`ChargeKind`) se calcula con el estado del socio al cobrar y se guarda con el pago, como hecho histórico. El periodo y la duración del recibo salen de la membresía que generó el cobro, no del plan actual.
 
@@ -583,7 +582,7 @@ Lo que los casos de uso piden a `infrastructure`. Los puertos de los casos plane
 |---|---|
 | `Optional<UserCredentials> findCredentialsByUsername(String username)` | Busca sin distinguir mayúsculas. Devuelve vacío si no existe; incluye usuarios desactivados (decidir qué hacer con ellos es del caso de uso). |
 | `Optional<User> findById(long id)` | Sin hash. Vacío si no existe; incluye usuarios desactivados. |
-| `List<User> findAll()` | Activos e inactivos, sin orden garantizado (el caso de uso ordena). |
+| `List<User> findAll()` | Primero los activos; en cada grupo, por nombre sin distinguir mayúsculas. |
 | `int count()` | Todos los usuarios. |
 | `boolean existsByUsername(String username, Long excludeId)` | Sin distinguir mayúsculas; `excludeId` (opcional) no cuenta. |
 | `int countActiveAdmins()` | Administradores activos. |
@@ -620,7 +619,7 @@ Implementación: `PostgresSettingsRepository`.
 | `FolioSeries get(String series)` | Prefijo y ancho de la serie (`FolioSeries.MEMBERSHIP_PAYMENTS` = `COBRO`). Lanza `IllegalStateException` si no existe. |
 | `void save(FolioSeries series)` | Guarda prefijo y ancho; el contador no cambia. |
 
-| `Folio next(String series)` | Avanza el contador y devuelve el folio que toca. Va dentro de la transacción del cobro: si se deshace, el número no se gasta; dos estaciones nunca reciben el mismo. |
+El siguiente folio lo toma `MembershipPaymentRepository.register`.
 
 Implementación: `PostgresFolioSeriesRepository`.
 
@@ -636,7 +635,7 @@ Implementación: `PostgresMembershipPaymentRepository`.
 
 | Método | Contrato |
 |---|---|
-| `MembershipPayment insert(MembershipPayment payment, ChargeKind kind, String operationId)` | Lo devuelve con su id. La base rechaza un `operationId` repetido. |
+| `long register(NewCharge charge)` | Cobra con el procedimiento `sp_registrar_cobro`: toma el folio y guarda el pago y su membresía, con el precio, el tipo y las fechas que calcula la base. Devuelve el id del pago; con un `operationId` ya registrado, el de ese cobro. Va dentro de la transacción del cobro: si se deshace, el folio no se gasta. |
 | `Optional<RecordedPayment> findById(long id)` | El cobro con su tipo; necesita que exista su membresía. |
 | `Optional<Long> findIdByOperationId(String operationId)` | El cobro ya registrado con esa operación. |
 | `List<Long> findRecentIds(int limit)` | Los ids de los últimos cobros, el más reciente primero (por fecha y hora, luego id). |
@@ -650,8 +649,8 @@ Implementación: `PostgresMembershipPaymentRepository`.
 |---|---|
 | `Optional<Member> findById(long id)` | Solo lo que necesita el cobro; la búsqueda y el alta llegan con Socios. |
 | `List<Membership> findByMember(long memberId)` | Del inicio más antiguo al más reciente. |
+| `ChargePeriod chargePeriod(long memberId, Long planId, LocalDate start, LocalDate date)` | Tipo de cobro, inicio y vencimiento que resultan de cobrar ese día (`fn_calcular_cobro`). Sin plan, el vencimiento es `null`. |
 | `Optional<Membership> findByPayment(long paymentId)` | La membresía que generó ese cobro. |
-| `Membership insert(Membership membership)` | La devuelve con su id. |
 
 Implementaciones: `PostgresMemberRepository` y `PostgresMembershipRepository`.
 
@@ -672,7 +671,7 @@ Implementación: `TextFileReceiptPrinter`.
 
 Implementación: `JdbiTransactionRunner`, con aislamiento `SERIALIZABLE`. Si PostgreSQL aborta el trabajo por chocar con otra estación (SQLState `40001` o `40P01`), lo repite hasta 3 veces. Por eso el trabajo no debe tener efectos fuera de la base, como imprimir.
 
-Todo caso de uso que lea para decidir y luego escriba usa una transacción: `UpdateSettings` (moneda bloqueada, configuración y prefijo) y crear, editar o activar métodos de pago (nombre repetido, último activo). `ChargeMembership` hace en una sola: revisar el `operationId`, tomar el folio, insertar el pago y la membresía. Si dos estaciones envían la misma operación a la vez, PostgreSQL aborta una, se repite y devuelve el cobro original con `repeated = true`; si cobran al mismo socio a la vez, la segunda renueva desde el fin de la primera.
+Todo caso de uso que lea para decidir y luego escriba usa una transacción: `UpdateSettings` (moneda bloqueada, configuración y prefijo) y crear, editar o activar métodos de pago (nombre repetido, último activo). `ChargeMembership` hace en una sola: revisar el `operationId`, validar los datos y guardar el cobro con `sp_registrar_cobro` (folio, pago y membresía). Si dos estaciones envían la misma operación a la vez, PostgreSQL aborta una, se repite y devuelve el cobro original con `repeated = true`; si cobran al mismo socio a la vez, la segunda renueva desde el fin de la primera.
 
 ### `PaymentMethodRepository`
 
@@ -693,7 +692,7 @@ Implementación: `PostgresPaymentMethodRepository`.
 
 | Método | Contrato |
 |---|---|
-| `List<Plan> findAll()` | Activos e inactivos, sin orden garantizado (el caso de uso ordena). |
+| `List<Plan> findAll()` | Primero los activos; en cada grupo, del más corto al más largo y luego por nombre sin distinguir mayúsculas. |
 | `Optional<Plan> findById(long id)` | Vacío si no existe. |
 | `boolean existsByName(String name, Long excludeId)` | Sin distinguir mayúsculas; `excludeId` (opcional) no cuenta. |
 | `Plan insert(Plan plan)` | Lo devuelve con su id. |

@@ -19,7 +19,7 @@ Tablas, relaciones y reglas de la base: [modelo-de-datos.md](modelo-de-datos.md)
 
 ## Scripts SQL del proyecto final
 
-La carpeta [`sql/`](../sql/README.md) reconstruye la base sin la aplicación: esquema, datos de prueba, consultas, funciones, procedimiento y pruebas, con su orden de ejecución y la matriz de evidencias. `sql/crear-base.sh` los corre en el PostgreSQL de `docker-compose.yml`.
+La carpeta `sql/reconstruccion/` reconstruye la base sin la aplicación: esquema, datos de prueba, consultas, funciones, procedimiento y pruebas. Su orden de ejecución y la matriz de evidencias están en [`sql/README.md`](../sql/README.md). `sql/reconstruccion/crear-base.sh` los corre en el PostgreSQL de `docker-compose.yml`. En `sql/aplicacion/` está el SQL que ejecutan los repositorios de la aplicación.
 
 ## UI
 
@@ -57,6 +57,8 @@ gym-desk/
     │   │
     │   ├── application/                 lo que el sistema hace
     │   │   ├── shared/                  Authorizer, ValidationException, NotFoundException
+    │   │   ├── readmodel/               datos que comparten puertos, casos de uso y adaptadores: SearchMembersQuery, MemberSort,
+    │   │   │                            PaymentRow, MembershipReceipt, GymHeader
     │   │   ├── port/out/                lo que la aplicación pide al exterior: UserRepository, UserCredentials, PasswordHasher,
     │   │   │                            SettingsRepository, FolioSeriesRepository, PaymentMethodRepository, PlanRepository,
     │   │   │                            MembershipPaymentRepository, MemberRepository, MembershipRepository, ReceiptPrinter, TransactionRunner
@@ -101,6 +103,8 @@ gym-desk/
 
 - `domain` no importa nada de `application`, `infrastructure` ni `ui`, ni JavaFX ni librerías de persistencia.
 - `application` depende solo de `domain`; define los puertos (`port/out`) que implementa `infrastructure`.
+- Los puertos no importan casos de uso: lo que un puerto recibe o devuelve y también usa un caso de uso vive en `application/readmodel`.
+- `ui` no importa `port/out`: solo habla con los casos de uso.
 - `infrastructure` y `ui` dependen de `application` y `domain`, nunca entre sí.
 
 ## Tecnologías

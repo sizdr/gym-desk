@@ -59,15 +59,18 @@ Las relaciones están en tercera forma normal: cada atributo no clave depende so
 
 ## Programación en PostgreSQL
 
-La migración `V6__funciones_y_procedimientos.sql` (copia de `sql/04_funciones.sql` y `sql/05_procedimientos.sql`) agrega:
+Las migraciones V6 y V7 agregan lo mismo que `sql/reconstruccion/04_funciones_definidas_por_el_usuario/` y `sql/reconstruccion/05_procedimientos_almacenados/`:
 
 | Objeto | Tipo | Qué hace |
 |---|---|---|
 | `fn_fecha_vencimiento(inicio, plan)` | función | inicio + duración del plan |
 | `fn_estado_socio(socio, fecha)` | función | SIN_MEMBRESIA, VIGENTE, POR_VENCER, VENCIDA o BAJA según el último vencimiento y la configuración |
 | `fn_formatear_folio(prefijo, número, ancho)` | función | `GYM-0007`; un número más largo no se corta |
+| `fn_calcular_cobro(socio, plan, inicio, fecha)` | función | tipo de cobro, inicio y vencimiento que resultan de cobrarle ese plan al socio |
 | `fn_impedir_borrado()` | función de trigger | rechaza el `DELETE` en `pago` y `membresia` |
-| `sp_registrar_cobro(...)` | procedimiento | registra un cobro completo: valida, decide el tipo y el inicio, toma el folio e inserta el pago y su membresía |
+| `sp_registrar_cobro(...)` | procedimiento | registra un cobro completo: valida, calcula el tipo y la vigencia con `fn_calcular_cobro`, toma el folio e inserta el pago y su membresía |
+
+La aplicación cobra con `sp_registrar_cobro`, que usa las funciones anteriores, y lee el estado de cada socio con `fn_estado_socio`. Antes de llamarlo, `ChargeMembership` revisa el permiso y muestra todos los errores del formulario a la vez. La vista previa y el procedimiento usan `fn_calcular_cobro`, así que las reglas del cobro están en un solo lugar.
 
 Los scripts del proyecto, su orden y la matriz de evidencias están en [`sql/README.md`](../sql/README.md); el diccionario de datos, en [diccionario-de-datos.md](diccionario-de-datos.md).
 

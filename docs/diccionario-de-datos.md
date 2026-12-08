@@ -114,7 +114,7 @@ Personas que usan el sistema.
 | `id` | bigint | No | PK | identidad |  | Identificador generado por la base. |
 | `nombre` | character varying(100) | No |  |  |  | Nombre completo de la persona. |
 | `nombre_usuario` | character varying(50) | No | UNIQUE (sin mayúsculas) |  |  | Nombre con el que entra; único sin distinguir mayúsculas. |
-| `contrasena_hash` | character varying(255) | No |  |  |  | Hash Argon2id de la contraseña; la contraseña nunca se guarda. |
+| `contrasena_hash` | character varying(255) | No |  |  |  | Hash de la contraseña que genera la aplicación. La base nunca guarda la contraseña. |
 | `rol` | rol_usuario | No |  |  |  | Rol del usuario. |
 | `activo` | boolean | No |  | true |  | Un usuario inactivo no puede entrar; sus cobros se conservan. |
 
