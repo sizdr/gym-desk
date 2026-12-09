@@ -13,7 +13,7 @@ ORDER BY p.id DESC LIMIT 1
 
 | folio | socio | plan | monto | efectivo_recibido | tipo_cobro | fecha_inicio | fecha_vencimiento | atendio |
 |---|---|---|---|---|---|---|---|---|
-| GYM-0026 | Teresa Campos | Mensual | 450.00 | 500.00 | renovacion_vencida | 2026-11-16 | 2026-12-16 | admin |
+| GYM-0026 | Teresa Campos | Mensual | 450.00 | 500.00 | renovacion_vencida | 2026-12-08 | 2027-01-07 | admin |
 
 ### E2 · Estado de Teresa Campos con la función de la base después del cobro
 
@@ -33,7 +33,7 @@ SELECT id, nombre, telefono, correo, fecha_alta FROM socio WHERE nombre = 'Laura
 
 | id | nombre | telefono | correo | fecha_alta |
 |---|---|---|---|---|
-| 24 | Laura Medina | 5551203456 | laura.medina@correo.mx | 2026-11-16 |
+| 24 | Laura Medina | 5551203456 | laura.medina@correo.mx | 2026-12-08 |
 
 ### E4 · Plan agregado desde la pantalla Planes
 

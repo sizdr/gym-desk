@@ -60,12 +60,12 @@
   <caption>Tabla 2. Objetivos específicos y cómo se verifica cada uno</caption>
   <thead><tr><th>ID</th><th>Objetivo</th><th>Verificación</th></tr></thead>
   <tbody>
-    <tr><td>OE1</td><td>Diseñar e implementar un modelo relacional de 8 tablas en tercera forma normal, con claves primarias y foráneas, <code>NOT NULL</code>, <code>UNIQUE</code>, <code>CHECK</code> y <code>DEFAULT</code>.</td><td><code>sql/01_esquema.sql</code>, diagrama (Figura 2) y diccionario (Anexo A).</td></tr>
+    <tr><td>OE1</td><td>Diseñar e implementar un modelo relacional de 8 tablas en tercera forma normal, con claves primarias y foráneas, <code>NOT NULL</code>, <code>UNIQUE</code>, <code>CHECK</code> y <code>DEFAULT</code>.</td><td><code>sql/reconstruccion/01_esquema.sql</code>, diagrama (Figura 2) y diccionario (Anexo A).</td></tr>
     <tr><td>OE2</td><td>Ofrecer CRUD completo y persistente de tres catálogos: socios, planes de membresía y métodos de pago (más el de usuarios).</td><td>Pantallas de la sección 7 y pruebas PR04–PR17.</td></tr>
-    <tr><td>OE3</td><td>Registrar el cobro de una membresía en una sola transacción: pago, membresía y folio, con el periodo y el tipo de cobro calculados por el sistema.</td><td>Módulo M01 (7.6), evidencia E1 y pruebas PR18–PR21.</td></tr>
+    <tr><td>OE3</td><td>Registrar el cobro de una membresía en una sola transacción: pago, membresía y folio, con el periodo y el tipo de cobro calculados por la base de datos (<code>fn_calcular_cobro</code> y <code>sp_registrar_cobro</code>).</td><td>Módulo M01 (7.6), evidencia E1 y pruebas PR18–PR21.</td></tr>
     <tr><td>OE4</td><td>Mostrar el control de vigencias del día (activos, por vencer, vencidos, ingresos) con el mismo cálculo de estado que la función <code>fn_estado_socio</code>.</td><td>Módulo M02 (7.7) y pruebas PR22–PR24.</td></tr>
-    <tr><td>OE5</td><td>Resolver necesidades del sistema con 13 consultas (5 con <code>WHERE</code>, 2 con funciones de PostgreSQL, 3 con <code>JOIN</code> y 3 con subconsultas), 3 funciones propias, 1 procedimiento almacenado y 1 trigger.</td><td>Matriz de evidencias (8.1) y Anexos B a D.</td></tr>
-    <tr><td>OE6</td><td>Permitir reconstruir la base y verificar el sistema en otro equipo con scripts numerados, datos de prueba y pruebas automatizadas.</td><td>Sección 10 y 693 pruebas automatizadas (9.1).</td></tr>
+    <tr><td>OE5</td><td>Resolver necesidades del sistema con 13 consultas (5 con <code>WHERE</code>, 2 con funciones de PostgreSQL, 3 con <code>JOIN</code> y 3 con subconsultas), 4 funciones propias, 1 procedimiento almacenado y 1 trigger, usados por la propia aplicación.</td><td>Matriz de evidencias (8.1) y Anexos B a D.</td></tr>
+    <tr><td>OE6</td><td>Permitir reconstruir la base y verificar el sistema en otro equipo con scripts numerados, datos de prueba y pruebas automatizadas.</td><td>Sección 10 y 715 pruebas automatizadas (9.1).</td></tr>
   </tbody>
 </table>
 
@@ -116,15 +116,15 @@
   <caption>Tabla 5. Reglas de negocio verificables</caption>
   <thead><tr><th>ID</th><th>Regla</th><th>Entidad o proceso</th><th>Dónde se cumple</th></tr></thead>
   <tbody>
-    <tr><td>RN01</td><td>El estado de un socio se calcula con su último vencimiento: sin membresías, <em>Sin membresía</em>; si faltan más días que <code>dias_aviso</code>, <em>Vigente</em>; si faltan de 0 a <code>dias_aviso</code>, <em>Por vencer</em>; si venció hace menos de <code>dias_baja_automatica</code> días, <em>Vencida</em>; si no, <em>Baja</em>.</td><td>Socio, M02</td><td>App (<code>MembershipRules</code>) y BD (<code>fn_estado_socio</code>)</td></tr>
-    <tr><td>RN02</td><td>Se cobra siempre el precio del plan; el monto no se captura.</td><td>M01</td><td>App y procedimiento</td></tr>
-    <tr><td>RN03</td><td>El tipo de cobro depende del estado al cobrar: <em>primera</em> (sin membresías), <em>renovación anticipada</em> (vigente o por vencer), <em>renovación vencida</em> (vencida) o <em>reactivación</em> (en baja).</td><td>M01, <code>pago.tipo_cobro</code></td><td>App y procedimiento</td></tr>
-    <tr><td>RN04</td><td>La renovación anticipada empieza cuando termina la vigencia actual (no se pierden días); la vencida y la reactivación empiezan el día del cobro; la primera empieza hoy o en la fecha elegida, nunca antes del alta.</td><td>M01, <code>membresia</code></td><td>App y procedimiento</td></tr>
+    <tr><td>RN01</td><td>El estado de un socio se calcula con su último vencimiento: sin membresías, <em>Sin membresía</em>; si faltan más días que <code>dias_aviso</code>, <em>Vigente</em>; si faltan de 0 a <code>dias_aviso</code>, <em>Por vencer</em>; si venció hace menos de <code>dias_baja_automatica</code> días, <em>Vencida</em>; si no, <em>Baja</em>.</td><td>Socio, M02</td><td>BD (<code>fn_estado_socio</code>, que usan las consultas de la app)</td></tr>
+    <tr><td>RN02</td><td>Se cobra siempre el precio del plan; el monto no se captura.</td><td>M01</td><td>Procedimiento (<code>sp_registrar_cobro</code>, que llama la app)</td></tr>
+    <tr><td>RN03</td><td>El tipo de cobro depende del estado al cobrar: <em>primera</em> (sin membresías), <em>renovación anticipada</em> (vigente o por vencer), <em>renovación vencida</em> (vencida) o <em>reactivación</em> (en baja).</td><td>M01, <code>pago.tipo_cobro</code></td><td>BD (<code>fn_calcular_cobro</code>)</td></tr>
+    <tr><td>RN04</td><td>La renovación anticipada empieza cuando termina la vigencia actual (no se pierden días); la vencida y la reactivación empiezan el día del cobro; la primera empieza hoy o en la fecha elegida, nunca antes del alta.</td><td>M01, <code>membresia</code></td><td>BD (<code>fn_calcular_cobro</code>; el alta la revisa el procedimiento)</td></tr>
     <tr><td>RN05</td><td>El vencimiento es el inicio más la duración del plan, y siempre es posterior al inicio.</td><td><code>membresia</code></td><td>BD (<code>CHECK</code>, <code>fn_fecha_vencimiento</code>) y app</td></tr>
     <tr><td>RN06</td><td>Con un método de efectivo, el efectivo recibido es obligatorio y no puede ser menor al total; el cambio es la diferencia.</td><td>M01, <code>pago</code></td><td>BD (<code>CHECK efectivo_recibido &gt;= monto</code>) y app</td></tr>
-    <tr><td>RN07</td><td>Solo se ofrecen al cobrar los planes y métodos de pago activos.</td><td>M01</td><td>App</td></tr>
-    <tr><td>RN08</td><td>Cada cobro recibe el siguiente folio de la serie (prefijo y ancho configurables, por ejemplo <code>GYM-0007</code>); se asigna al confirmar, dentro de la misma transacción.</td><td><code>folio_secuencia</code>, <code>pago.folio</code></td><td>BD (<code>UNIQUE</code>) y app</td></tr>
-    <tr><td>RN09</td><td>Una misma operación no se cobra dos veces (doble clic o reintento).</td><td><code>pago.operacion_id</code></td><td>BD (<code>UNIQUE</code>) y app</td></tr>
+    <tr><td>RN07</td><td>Solo se ofrecen al cobrar los planes y métodos de pago activos.</td><td>M01</td><td>App (opciones del cobro) y procedimiento</td></tr>
+    <tr><td>RN08</td><td>Cada cobro recibe el siguiente folio de la serie (prefijo y ancho configurables, por ejemplo <code>GYM-0007</code>); se asigna al confirmar, dentro de la misma transacción.</td><td><code>folio_secuencia</code>, <code>pago.folio</code></td><td>Procedimiento (<code>UPDATE … RETURNING</code>) y BD (<code>UNIQUE</code>)</td></tr>
+    <tr><td>RN09</td><td>Una misma operación no se cobra dos veces (doble clic o reintento).</td><td><code>pago.operacion_id</code></td><td>Procedimiento y BD (<code>UNIQUE</code>)</td></tr>
     <tr><td>RN10</td><td>Los cobros y las membresías no se borran: son el historial.</td><td><code>pago</code>, <code>membresia</code></td><td>BD (triggers)</td></tr>
     <tr><td>RN11</td><td>Una membresía pertenece al mismo socio que hizo el pago.</td><td><code>membresia</code></td><td>BD (clave foránea compuesta)</td></tr>
     <tr><td>RN12</td><td>Socio: nombre de 3 letras o más y hasta 100 caracteres; teléfono de 10 dígitos; correo con formato válido y sin repetirse (sin distinguir mayúsculas); alta no posterior a hoy ni a su primera membresía.</td><td>C01, <code>socio</code></td><td>BD (<code>CHECK</code>, índice único) y app</td></tr>
@@ -152,8 +152,8 @@
 <ul>
   <li><strong>Presentación</strong> (<code>ui/</code>): pantallas en JavaFX y su ViewModel, que guarda el estado y reparte los errores de cada campo. Toda consulta corre fuera del hilo de la interfaz (<code>Background</code>), así la ventana no se congela.</li>
   <li><strong>Aplicación</strong> (<code>application/</code>): un caso de uso por operación (por ejemplo <code>ChargeMembership</code> o <code>SearchMembers</code>). Revisa el permiso del rol con <code>Authorizer</code>, valida y devuelve todos los errores juntos.</li>
-  <li><strong>Dominio</strong> (<code>domain/</code>): reglas puras, como el estado del socio y el inicio de una renovación (<code>MembershipRules</code>), el ahorro (<code>PlanSavings</code>) o el dinero (<code>Money</code>, con <code>BigDecimal</code>).</li>
-  <li><strong>Infraestructura</strong> (<code>infrastructure/</code>): repositorios con SQL explícito (JDBI) sobre las tablas, el pool de conexiones, las migraciones y el cifrado de contraseñas.</li>
+  <li><strong>Dominio</strong> (<code>domain/</code>): conceptos y reglas puras, como el ahorro de un plan (<code>PlanSavings</code>), el dinero (<code>Money</code>, con <code>BigDecimal</code>), los roles y sus permisos. El estado del socio y el periodo de un cobro no se calculan aquí: los calcula la base con sus funciones.</li>
+  <li><strong>Infraestructura</strong> (<code>infrastructure/</code>): repositorios cuyo SQL vive en archivos, uno por sentencia (<code>sql/aplicacion/&lt;tema&gt;/</code>, 49 en total), que se ejecutan con JDBI; desde ahí la aplicación llama a las funciones y al procedimiento de la base. También el pool de conexiones, las migraciones y el cifrado de contraseñas.</li>
   <li><strong>Base de datos</strong>: PostgreSQL 16 en Docker, con las tablas, restricciones, funciones, procedimiento y triggers de la sección 6.</li>
 </ul>
 
@@ -166,8 +166,8 @@
     <tr><td>Interfaz</td><td>JavaFX 21.0.6</td><td>Ventana, pantallas y diálogos; temas claro y nocturno.</td></tr>
     <tr><td>Base de datos</td><td>PostgreSQL 16 en Docker (<code>docker-compose.yml</code>)</td><td>Datos, restricciones, funciones, procedimiento y triggers.</td></tr>
     <tr><td>Conexión</td><td>Controlador JDBC de PostgreSQL 42.7.4 y HikariCP 6.2.1</td><td>Conexiones reutilizables (pool de 5).</td></tr>
-    <tr><td>Acceso a datos</td><td>JDBI 3.47.0</td><td>Consultas SQL escritas a mano con parámetros (<code>:nombre</code>), sin SQL armado con texto.</td></tr>
-    <tr><td>Migraciones</td><td>Flyway 11.1.0</td><td>Crea y actualiza la base al arrancar (V1 a V6).</td></tr>
+    <tr><td>Acceso a datos</td><td>JDBI 3.47.0</td><td>Consultas SQL escritas a mano en archivos <code>.sql</code>, con parámetros (<code>:nombre</code>), sin SQL armado con texto.</td></tr>
+    <tr><td>Migraciones</td><td>Flyway 11.1.0</td><td>Crea y actualiza la base al arrancar (V1 a V8).</td></tr>
     <tr><td>Contraseñas</td><td>argon2-jvm 2.11 (Argon2id)</td><td>Solo se guarda el hash.</td></tr>
     <tr><td>Registros</td><td>SLF4J 2 y Logback 1.5.38</td><td>Errores inesperados en <code>~/.gym-desk/logs</code>.</td></tr>
     <tr><td>Pruebas</td><td>JUnit 5.12.1 y Testcontainers 1.21.4</td><td>Pruebas por capa; las de persistencia levantan su propio PostgreSQL 16.</td></tr>
@@ -184,10 +184,10 @@
 
 <h3 id="s4-4" data-indice>4.4 Flujo de información: el cobro de una membresía</h3>
 <ol>
-  <li>En <em>Cobrar membresía</em>, la persona elige al socio, el plan y el método de pago, y escribe el efectivo recibido. Con cada cambio, la pantalla pide a <code>PreviewMembershipCharge</code> el periodo, el tipo de cobro, el total y el cambio, sin guardar nada.</li>
-  <li>Al confirmar, <code>ChargeMembership</code> revisa el permiso, abre una transacción y vuelve a leer al socio, el plan, el método y la configuración (no confía en lo que mostraba la pantalla).</li>
-  <li>Con la última membresía del socio calcula el tipo de cobro y el inicio (RN03, RN04), toma el siguiente folio de <code>folio_secuencia</code> e inserta el <code>pago</code> y su <code>membresia</code>.</li>
-  <li>PostgreSQL aplica las restricciones (efectivo suficiente, folio y operación únicos, membresía del mismo socio). Si todo cumple, la transacción se confirma; si no, no queda nada a medias.</li>
+  <li>En <em>Cobrar membresía</em>, la persona elige al socio, el plan y el método de pago, y escribe el efectivo recibido. Con cada cambio, la pantalla pide la vista previa a <code>PreviewMembershipCharge</code>, que consulta <code>fn_calcular_cobro</code> en la base (<code>sql/aplicacion/membresias/periodo_del_cobro.sql</code>): tipo de cobro, inicio y vencimiento. No guarda nada.</li>
+  <li>Al confirmar, <code>ChargeMembership</code> revisa el permiso, abre una transacción, vuelve a validar con los datos de la base (no confía en lo que mostraba la pantalla) y, si todo está bien, ejecuta <code>CALL sp_registrar_cobro(...)</code> (<code>sql/aplicacion/cobros/registrar.sql</code>).</li>
+  <li>El procedimiento revisa que la operación no se haya registrado antes, bloquea al socio, valida plan, método y efectivo, obtiene el tipo y el periodo con <code>fn_calcular_cobro</code>, toma el siguiente folio de <code>folio_secuencia</code> e inserta el <code>pago</code> y su <code>membresia</code>.</li>
+  <li>PostgreSQL aplica además las restricciones (efectivo suficiente, folio y operación únicos, membresía del mismo socio). Si algo falla, la transacción se deshace y no queda nada a medias.</li>
   <li>La pantalla muestra el recibo con el folio; el tablero y las consultas ya incluyen el cobro (Figuras 16 y 18, evidencia E1).</li>
 </ol>
 
@@ -198,10 +198,10 @@
 <h2 class="seccion" id="s5" data-indice>5. Diseño relacional y diccionario de datos</h2>
 
 <h3 id="s5-1" data-indice>5.1 Diagrama relacional</h3>
-<p>El diagrama se genera a partir de la base real (<code>scripts/docs/generar-diagrama.sh</code>): levanta un PostgreSQL temporal, aplica las migraciones y dibuja lo que encuentra en el catálogo, así que corresponde siempre con los scripts. Por su tamaño ocupa la siguiente página, en horizontal (Figura 2).</p>
+<p>El diagrama se dibujó en dbdiagram.io a partir de <code>docs/diagrama-modelo-de-datos.dbml</code>, que corresponde con <code>sql/reconstruccion/01_esquema.sql</code>. Por su tamaño ocupa la siguiente página, en horizontal (Figura 2).</p>
 <figure class="horizontal">
-  <img src="img/diagrama-modelo-de-datos.svg" alt="Diagrama relacional de la base de datos">
-  <figcaption><strong>Figura 2. Diagrama relacional de la versión final.</strong> PK marca la clave primaria, FK las foráneas y «?» los atributos que admiten nulo; los extremos de cada línea indican la cardinalidad (1 o *). <code>configuracion</code> y <code>folio_secuencia</code> no se relacionan con otras tablas: las consulta el proceso de cobro.</figcaption>
+  <img src="img/diagrama-dbdiagram.png" alt="Diagrama relacional de la base de datos">
+  <figcaption><strong>Figura 2. Diagrama relacional de la versión final (dbdiagram.io).</strong> La llave marca la clave primaria, el eslabón las claves foráneas y NN los atributos obligatorios (<code>NOT NULL</code>). En cada línea, la barra indica «uno» y la pata de gallo, «muchos»; <code>membresia</code> llega a <code>pago</code> por la clave compuesta <code>(pago_id, socio_id)</code>. <code>configuracion</code> y <code>folio_secuencia</code> no se relacionan con otras tablas: las consulta el proceso de cobro.</figcaption>
 </figure>
 
 <h3 id="s5-2" data-indice>5.2 Esquema relacional</h3>
@@ -260,25 +260,25 @@
 <p>Las relaciones están en tercera forma normal: cada atributo no clave depende solo de la clave completa. <code>pago.monto</code> no es redundante: guarda el precio del plan en el momento del cobro, que puede cambiar después. <code>pago.tipo_cobro</code> tampoco: es lo que fue el cobro en su momento. El <strong>estado del socio</strong> no se guarda: se calcula con sus membresías y los plazos de <code>configuracion</code>. Guardarlo obligaría a actualizarlo cada día con un proceso programado, y cambiar el plazo de baja no recalcularía el pasado.</p>
 
 <h3 id="s5-6" data-indice>5.6 Diccionario de datos</h3>
-<p>El diccionario completo, con nombre, tipo, nulo, clave, valor predeterminado, restricciones y significado de cada atributo de las 8 tablas y los 2 tipos enumerados, está en el <strong>Anexo A</strong>. Se genera a partir de los comentarios (<code>COMMENT ON</code>) y del catálogo de la base, así que corresponde con el esquema.</p>
+<p>El diccionario completo, con nombre, tipo, nulo, clave, valor predeterminado, restricciones y significado de cada atributo de las 8 tablas y los 2 tipos enumerados, está en el <strong>Anexo A</strong>. Corresponde con los comentarios (<code>COMMENT ON</code>) que <code>01_esquema.sql</code> deja en cada tabla y columna.</p>
 
 <!-- ===================================================================== 6 · 5.7 -->
 <h2 class="seccion" id="s6" data-indice>6. Implementación de la base de datos</h2>
 
 <h3 id="s6-1" data-indice>6.1 Scripts y orden de ejecución</h3>
 <table>
-  <caption>Tabla 10. Scripts del proyecto (carpeta <code>sql/</code>)</caption>
+  <caption>Tabla 10. Scripts del proyecto (carpeta <code>sql/reconstruccion/</code>)</caption>
   <thead><tr><th>#</th><th>Archivo</th><th>Contenido</th></tr></thead>
   <tbody>
     <tr><td>1</td><td><code>01_esquema.sql</code></td><td>Tipos enumerados, 8 tablas con sus restricciones, índices y comentarios (diccionario).</td></tr>
     <tr><td>2</td><td><code>02_datos.sql</code></td><td>Datos de prueba: 4 usuarios, 4 métodos de pago, 6 planes, 12 socios y 14 cobros con sus membresías, en todos los estados.</td></tr>
     <tr><td>3</td><td><code>03_consultas.sql</code></td><td>13 consultas del sistema (Q01–Q13).</td></tr>
-    <tr><td>4</td><td><code>04_funciones.sql</code></td><td>Funciones F01–F03, la función del trigger y los triggers T01.</td></tr>
-    <tr><td>5</td><td><code>05_procedimientos.sql</code></td><td>Procedimiento P01 <code>sp_registrar_cobro</code>.</td></tr>
-    <tr><td>6</td><td><code>06_pruebas.sql</code></td><td>Usa las funciones y el procedimiento con los datos de prueba; lo que modifica se deshace al final.</td></tr>
+    <tr><td>4</td><td><code>04_funciones_definidas_por_el_usuario/</code></td><td>Un archivo por función: F01–F04 y la función del trigger con sus triggers (T01).</td></tr>
+    <tr><td>5</td><td><code>05_procedimientos_almacenados/</code></td><td>Procedimiento P01, <code>sp_registrar_cobro.sql</code>.</td></tr>
+    <tr><td>6</td><td><code>06_pruebas.sql</code></td><td>Usa las funciones y el procedimiento con los datos de prueba, incluidos cobros que el procedimiento rechaza; lo que modifica se deshace al final.</td></tr>
   </tbody>
 </table>
-<p>El orden importa: 02 necesita las tablas de 01, y 06 usa los objetos de 04 y 05. <code>sql/crear-base.sh</code> crea la base <code>gimnasio_proyecto</code> desde cero y corre los seis archivos en orden; en otro sistema basta con <code>psql -f</code> en ese mismo orden (sección 10.4).</p>
+<p>El orden importa: 02 necesita las tablas de 01, y 06 usa los objetos de 04 y 05. <code>sql/reconstruccion/crear-base.sh</code> crea la base <code>gimnasio_proyecto</code> desde cero y corre los seis archivos en orden; en otro sistema basta con <code>psql -f</code> en ese mismo orden (sección 10.4).</p>
 
 <h3 id="s6-2" data-indice>6.2 Decisiones de integridad</h3>
 <table>
@@ -301,11 +301,11 @@
 <p>Para demostrar la <strong>aplicación</strong> hay una base aparte, <code>gimnasio_demo</code>, que crea <code>scripts/demo/crear-demo.sh</code> con las migraciones de la app, las cuentas que se escriban al correrlo y <code>scripts/demo/datos-demo.sql</code>: 23 socios, 8 planes, 4 métodos y 25 cobros, 3 de ellos del día. Ese archivo se niega a cargarse en una base que no sea de demostración o que ya tenga cobros, porque los cobros no se pueden borrar.</p>
 
 <h3 id="s6-4" data-indice>6.4 Relación entre los scripts y la base de la aplicación</h3>
-<p>La aplicación crea su propia base con migraciones de Flyway (<code>src/main/resources/db/migration</code>): <code>V1</code> a <code>V5</code> equivalen a <code>01_esquema.sql</code>, y <code>V6</code> contiene <code>04_funciones.sql</code> y <code>05_procedimientos.sql</code> tal cual. La prueba <code>SqlScriptsTest</code> construye las dos bases y compara columnas, restricciones, índices, enumerados, funciones y triggers; si alguien cambia un camino sin el otro, la prueba falla. Así los scripts entregados describen exactamente la base que usa la aplicación.</p>
+<p>La aplicación crea su propia base con migraciones de Flyway (<code>src/main/resources/db/migration</code>): <code>V1</code> a <code>V5</code> y <code>V8</code> equivalen a <code>01_esquema.sql</code>, y <code>V6</code> y <code>V7</code> crean las mismas funciones, el procedimiento y los triggers. La prueba <code>SqlScriptsTest</code> construye las dos bases y compara columnas, restricciones, índices, enumerados, funciones y triggers; si alguien cambia un camino sin el otro, la prueba falla. Así los scripts entregados describen exactamente la base que usa la aplicación. Las sentencias que ejecuta la aplicación están aparte, en <code>sql/aplicacion/</code>, y <code>SqlFilesTest</code> comprueba que no sobre ni falte ninguna.</p>
 
 <!-- ===================================================================== 7 · 5.8 -->
 <h2 class="seccion" id="s7" data-indice>7. Desarrollo de catálogos y módulos</h2>
-<p>Las capturas de esta sección son de la aplicación real conectada a PostgreSQL con los datos de demostración. Las tomó la prueba <code>ReporteCapturasTest</code>, que después de cada operación consultó la base para comprobar que se guardó (Anexo E).</p>
+<p>Las capturas de esta sección son de la aplicación real conectada a PostgreSQL con los datos de demostración. Las tomó la prueba <code>CapturasReportePdfTest</code>, que después de cada operación consultó la base para comprobar que se guardó (Anexo E).</p>
 
 <h3 id="s7-1" data-indice>7.1 Acceso y menú por rol</h3>
 <div class="dos-columnas">
@@ -379,7 +379,7 @@
   <caption>Tabla 13. Módulo de cobro: entradas, tablas, reglas y resultados</caption>
   <tbody>
     <tr><th>Entradas</th><td>Socio, plan, método de pago, efectivo recibido (si el método es efectivo) e inicio (solo en la primera membresía). Un identificador de operación generado al abrir el formulario.</td></tr>
-    <tr><th>Tablas</th><td>Lee <code>socio</code>, <code>membresia</code> (la última del socio), <code>plan_membresia</code>, <code>metodo_pago</code>, <code>configuracion</code> y <code>usuario</code>; actualiza <code>folio_secuencia</code>; inserta en <code>pago</code> y <code>membresia</code>.</td></tr>
+    <tr><th>Tablas</th><td>Lee <code>socio</code>, <code>membresia</code> (la última del socio), <code>plan_membresia</code>, <code>metodo_pago</code>, <code>configuracion</code> y <code>usuario</code>; el procedimiento actualiza <code>folio_secuencia</code> e inserta en <code>pago</code> y <code>membresia</code>. La vista previa usa <code>fn_calcular_cobro</code> y el registro, <code>CALL sp_registrar_cobro</code>.</td></tr>
     <tr><th>Reglas</th><td>RN02 a RN09 y RN20: precio del plan, tipo de cobro, inicio de la vigencia, efectivo suficiente, solo planes y métodos activos, folio consecutivo, operación única y permiso de cobro.</td></tr>
     <tr><th>Resultados</th><td>Pago con folio, membresía con su periodo y recibo (fecha y hora, socio, plan, periodo, método, monto, recibido, cambio y quién atendió), que puede guardarse como archivo de texto.</td></tr>
   </tbody>
@@ -408,7 +408,7 @@
     <tr><th>Resultados</th><td>Socios activos, por vencer (y cuántos vencen esta semana), vencidos con el día en que pasarán a baja, lo cobrado hoy, las listas para actuar y los últimos cobros. Desde cada socio por vencer o vencido se abre su cobro.</td></tr>
   </tbody>
 </table>
-<p>El estado se calcula en la aplicación con las mismas reglas que la pantalla de Socios, así que el tablero y la lista nunca se contradicen. La función <code>fn_estado_socio</code> de la base aplica la misma regla; la prueba <code>FnEstadoSocioTest</code> comprueba que ambas dan el mismo resultado en 18 casos límite con dos configuraciones distintas (PR24).</p>
+<p>El estado de cada socio lo calcula <code>fn_estado_socio</code> dentro de las consultas de la aplicación; el tablero, la lista de Socios y la búsqueda usan la misma función, así que nunca se contradicen. La prueba <code>FnEstadoSocioTest</code> comprueba además que la función y la regla del dominio dan el mismo estado en 18 casos límite con dos configuraciones distintas (PR24).</p>
 <figure>
   <img src="img/03-tablero.png" alt="Tablero de control de vigencias">
   <figcaption><strong>Figura 17. Tablero.</strong> Con los datos de demostración: 15 socios activos, 6 por vencer, 4 vencidos y $1,710.00 cobrados en 3 cobros del día.</figcaption>
@@ -452,14 +452,15 @@
     <tr><td>Q11</td><td>Socios que nunca han pagado</td><td>Subconsulta <code>NOT EXISTS</code></td><td>03_consultas.sql</td><td>Fernando Gil</td></tr>
     <tr><td>Q12</td><td>Cobros mayores al promedio</td><td>Subconsulta escalar con <code>AVG</code></td><td>03_consultas.sql</td><td>El anual (GYM-0001) y el trimestral (GYM-0004)</td></tr>
     <tr><td>Q13</td><td>Última membresía de cada socio</td><td>Subconsulta correlacionada con <code>MAX</code></td><td>03_consultas.sql</td><td>11 socios con sus días restantes</td></tr>
-    <tr><td>F01</td><td>Calcular el vencimiento de una membresía</td><td>Función <code>fn_fecha_vencimiento</code></td><td>04_funciones.sql</td><td>Inicio + 30 días con el plan Mensual</td></tr>
-    <tr><td>F02</td><td>Estado de un socio en una fecha</td><td>Función <code>fn_estado_socio</code></td><td>04_funciones.sql</td><td>6 vigentes, 2 por vencer, 2 vencidos, 1 en baja, 1 sin membresía</td></tr>
-    <tr><td>F03</td><td>Formato del folio</td><td>Función <code>fn_formatear_folio</code></td><td>04_funciones.sql</td><td><code>GYM-0007</code>; <code>GYM-123456</code> sin cortarse</td></tr>
-    <tr><td>T01</td><td>Los cobros y membresías no se borran</td><td>Trigger <code>BEFORE DELETE</code></td><td>04_funciones.sql</td><td><code>DELETE</code> rechazado con su mensaje</td></tr>
-    <tr><td>P01</td><td>Registrar el cobro de una membresía</td><td>Procedimiento <code>sp_registrar_cobro</code></td><td>05_procedimientos.sql</td><td>Pago con el siguiente folio y su membresía; tipo según el estado; la misma operación no cobra dos veces</td></tr>
+    <tr><td>F01</td><td>Calcular el vencimiento de una membresía</td><td>Función <code>fn_fecha_vencimiento</code></td><td>04_funciones_definidas_por_el_usuario/fn_fecha_vencimiento.sql</td><td>Inicio + 30 días con el plan Mensual</td></tr>
+    <tr><td>F02</td><td>Estado de un socio en una fecha</td><td>Función <code>fn_estado_socio</code></td><td>04_funciones_definidas_por_el_usuario/fn_estado_socio.sql</td><td>6 vigentes, 2 por vencer, 2 vencidos, 1 en baja, 1 sin membresía</td></tr>
+    <tr><td>F03</td><td>Formato del folio</td><td>Función <code>fn_formatear_folio</code></td><td>04_funciones_definidas_por_el_usuario/fn_formatear_folio.sql</td><td><code>GYM-0007</code>; <code>GYM-123456</code> sin cortarse</td></tr>
+    <tr><td>F04</td><td>Qué resultaría de cobrarle un plan a un socio</td><td>Función <code>fn_calcular_cobro</code> (<code>RETURNS TABLE</code>)</td><td>04_funciones_definidas_por_el_usuario/fn_calcular_cobro.sql</td><td>Tipo de cobro, inicio y vencimiento de cada socio con un Mensual</td></tr>
+    <tr><td>T01</td><td>Los cobros y membresías no se borran</td><td>Trigger <code>BEFORE DELETE</code></td><td>04_funciones_definidas_por_el_usuario/fn_impedir_borrado.sql</td><td><code>DELETE</code> rechazado con su mensaje</td></tr>
+    <tr><td>P01</td><td>Registrar el cobro de una membresía</td><td>Procedimiento <code>sp_registrar_cobro</code></td><td>05_procedimientos_almacenados/sp_registrar_cobro.sql</td><td>Pago con el siguiente folio y su membresía; tipo según el estado; la misma operación no cobra dos veces; efectivo insuficiente, rechazado</td></tr>
     <tr><td>C01–C04</td><td>CRUD de socios, métodos de pago, planes y usuarios</td><td>Casos de uso y repositorios con <code>INSERT</code>, <code>SELECT</code>, <code>UPDATE</code>, <code>DELETE</code></td><td><code>application/usecase/</code>, <code>infrastructure/persistence/</code></td><td>Operaciones persistidas (Anexo E) y pruebas PR04–PR17</td></tr>
-    <tr><td>M01</td><td>Cobro de membresías</td><td>Transacción con <code>INSERT</code> en <code>pago</code> y <code>membresia</code>; P01 en la base</td><td><code>application/usecase/billing/</code></td><td>Folio, periodo y recibo (evidencia E1, PR18–PR21)</td></tr>
-    <tr><td>M02</td><td>Control de vigencias</td><td>Consultas de membresías y cobros del día; F02 en la base</td><td><code>application/usecase/summary/</code></td><td>Estados iguales a <code>fn_estado_socio</code> (PR22–PR24)</td></tr>
+    <tr><td>M01</td><td>Cobro de membresías</td><td><code>CALL sp_registrar_cobro</code> (P01) y <code>fn_calcular_cobro</code> (F04) desde la aplicación</td><td><code>application/usecase/billing/</code>, <code>sql/aplicacion/cobros/</code></td><td>Folio, periodo y recibo (evidencia E1, PR18–PR21)</td></tr>
+    <tr><td>M02</td><td>Control de vigencias</td><td><code>fn_estado_socio</code> (F02) dentro de las consultas de socios y cobros del día</td><td><code>application/usecase/summary/</code>, <code>sql/aplicacion/socios/</code></td><td>Estados iguales a los de la función (PR22–PR24)</td></tr>
   </tbody>
 </table>
 
@@ -474,21 +475,22 @@
     <tr><td><code>JOIN</code></td><td>3</td><td>3 (Q08–Q10), uno de 6 tablas y un <code>LEFT JOIN</code></td></tr>
     <tr><td>Subconsultas</td><td>2</td><td>3 (Q11–Q13): <code>NOT EXISTS</code>, escalar y correlacionada</td></tr>
     <tr><td>Procedimiento almacenado</td><td>1</td><td>1 (P01)</td></tr>
-    <tr><td>Funciones definidas por el usuario</td><td>2</td><td>3 (F01–F03) y la función del trigger</td></tr>
+    <tr><td>Funciones definidas por el usuario</td><td>2</td><td>4 (F01–F04) y la función del trigger</td></tr>
   </tbody>
 </table>
 
 <h3 id="s8-3" data-indice>8.3 Funciones definidas por el usuario</h3>
 <table>
-  <caption>Tabla 17. Funciones propias (<code>sql/04_funciones.sql</code>)</caption>
+  <caption>Tabla 17. Funciones propias (<code>sql/reconstruccion/04_funciones_definidas_por_el_usuario/</code>)</caption>
   <thead><tr><th>ID</th><th>Firma</th><th>Necesidad</th><th>Resultado</th></tr></thead>
   <tbody>
     <tr><td>F01</td><td><code>fn_fecha_vencimiento(p_inicio date, p_plan_id bigint) RETURNS date</code></td><td>Calcular hasta cuándo dura una membresía.</td><td>Inicio + duración del plan.</td></tr>
     <tr><td>F02</td><td><code>fn_estado_socio(p_socio_id bigint, p_fecha date DEFAULT CURRENT_DATE) RETURNS varchar</code></td><td>Saber el estado de un socio en una fecha, con los plazos de la configuración (RN01).</td><td><code>SIN_MEMBRESIA</code>, <code>VIGENTE</code>, <code>POR_VENCER</code>, <code>VENCIDA</code> o <code>BAJA</code>.</td></tr>
     <tr><td>F03</td><td><code>fn_formatear_folio(p_prefijo varchar, p_numero bigint, p_ancho integer) RETURNS varchar</code></td><td>Escribir el folio de un cobro.</td><td><code>GYM-0007</code>; un número más largo no se corta.</td></tr>
+    <tr><td>F04</td><td><code>fn_calcular_cobro(p_socio_id bigint, p_plan_id bigint, p_inicio date DEFAULT NULL, p_fecha date DEFAULT CURRENT_DATE) RETURNS TABLE (tipo, inicio, vencimiento)</code></td><td>Saber qué resultaría de cobrarle un plan a un socio, antes de cobrar y al cobrar (RN03, RN04).</td><td>Una fila con el tipo de cobro, el inicio y el vencimiento.</td></tr>
   </tbody>
 </table>
-<p>F02 es la más usada: la llaman las consultas de seguimiento y el procedimiento P01 para decidir el tipo de cobro. Su código:</p>
+<p>F02 es la más usada: la llaman las consultas de la aplicación (Socios, Tablero y la búsqueda) y F04, que a su vez usa el procedimiento. Su código:</p>
 <pre class="codigo"><code>CREATE OR REPLACE FUNCTION fn_estado_socio(p_socio_id bigint, p_fecha date DEFAULT CURRENT_DATE)
     RETURNS varchar LANGUAGE plpgsql STABLE AS $$
 DECLARE
@@ -507,43 +509,61 @@ BEGIN
 END;
 $$;</code></pre>
 
+<p>F04 junta en un solo lugar la regla del cobro: según el estado que da F02, decide el tipo y desde cuándo empieza, y calcula el vencimiento con F01. Devuelve una tabla (<code>RETURNS TABLE</code>), por eso se consulta con <code>SELECT … FROM fn_calcular_cobro(...)</code>. La usan la vista previa de la aplicación y el procedimiento P01:</p>
+<pre class="codigo"><code>BEGIN
+    inicio := p_fecha;
+    CASE fn_estado_socio(p_socio_id, p_fecha)
+        WHEN 'SIN_MEMBRESIA' THEN tipo := 'primera';  inicio := COALESCE(p_inicio, p_fecha);
+        WHEN 'VIGENTE', 'POR_VENCER' THEN
+            tipo := 'renovacion_anticipada';
+            SELECT MAX(fecha_vencimiento) INTO inicio FROM membresia WHERE socio_id = p_socio_id;
+        WHEN 'VENCIDA' THEN tipo := 'renovacion_vencida';
+        ELSE tipo := 'reactivacion';
+    END CASE;
+    IF p_plan_id IS NOT NULL THEN
+        vencimiento := fn_fecha_vencimiento(inicio, p_plan_id);
+    END IF;
+    RETURN NEXT;
+END;</code></pre>
+
 <h3 id="s8-4" data-indice>8.4 Procedimiento almacenado</h3>
-<p><code>sp_registrar_cobro</code> (<code>sql/05_procedimientos.sql</code>) registra un cobro completo dentro de la base, con las mismas reglas que el módulo M01:</p>
+<p><code>sp_registrar_cobro</code> (<code>sql/reconstruccion/05_procedimientos_almacenados/sp_registrar_cobro.sql</code>) registra un cobro completo dentro de la base. La aplicación lo llama en cada cobro (<code>sql/aplicacion/cobros/registrar.sql</code>):</p>
 <pre class="codigo"><code>CALL sp_registrar_cobro(p_socio_id, p_plan_id, p_metodo_pago_id, p_usuario_id,
                         p_efectivo numeric, p_operacion varchar, p_inicio date,
                         INOUT p_pago_id bigint, INOUT p_folio varchar);</code></pre>
 <ol>
   <li>Si la operación ya se registró, devuelve el mismo pago y folio (RN09).</li>
   <li>Bloquea al socio (<code>SELECT … FOR UPDATE</code>) y valida que exista, que el plan y el método estén activos y que el efectivo cubra el precio (RN06, RN07).</li>
-  <li>Con <code>fn_estado_socio</code> decide el tipo de cobro y el inicio (RN03, RN04); calcula el vencimiento con <code>fn_fecha_vencimiento</code>.</li>
+  <li>Con <code>fn_calcular_cobro</code> (que usa <code>fn_estado_socio</code> y <code>fn_fecha_vencimiento</code>) obtiene el tipo de cobro, el inicio y el vencimiento (RN03, RN04); la primera membresía no puede empezar antes del alta.</li>
   <li>Toma el siguiente número con <code>UPDATE folio_secuencia … RETURNING</code>, que bloquea esa fila hasta terminar la transacción, y lo escribe con <code>fn_formatear_folio</code> (RN08).</li>
   <li>Inserta el <code>pago</code> y su <code>membresia</code> y devuelve el id y el folio.</li>
 </ol>
-<p>El código completo está en el Anexo C y su ejecución con los datos de prueba (una primera membresía, una renovación anticipada y una operación repetida), en el Anexo D.</p>
+<p>El código completo está en el Anexo C y su ejecución con los datos de prueba (una primera membresía, una renovación anticipada, una operación repetida y cobros que rechaza), en el Anexo D.</p>
 
 <h3 id="s8-5" data-indice>8.5 Trigger</h3>
 <p><code>fn_impedir_borrado()</code> es una función de trigger que lanza una excepción; los triggers <code>trg_pago_sin_borrado</code> y <code>trg_membresia_sin_borrado</code> la ejecutan <code>BEFORE DELETE</code> en <code>pago</code> y <code>membresia</code> (RN10). En el Anexo D se ve el rechazo de <code>DELETE FROM pago</code>.</p>
 
 <h3 id="s8-6" data-indice>8.6 Relación con la aplicación</h3>
-<p>Las funciones, el procedimiento y los triggers forman parte de la base de la aplicación: la migración <code>V6</code> los instala al arrancar. Los triggers protegen todo lo que la aplicación guarda. El cobro de la aplicación está escrito en Java (<code>ChargeMembership</code>) para mostrar la vista previa, los errores en cada campo y el recibo; aplica las mismas reglas que <code>sp_registrar_cobro</code>, y las pruebas comprueban que el estado calculado por la aplicación coincide con <code>fn_estado_socio</code> (PR24).</p>
+<p>Las funciones, el procedimiento y los triggers forman parte de la base de la aplicación (las migraciones <code>V6</code> y <code>V7</code> los instalan al arrancar), y la aplicación los usa directamente: cada cobro ejecuta <code>CALL sp_registrar_cobro</code>, la vista previa consulta <code>fn_calcular_cobro</code>, y la lista de Socios, el tablero y la búsqueda calculan el estado con <code>fn_estado_socio</code>. Así cada regla del cobro y de la vigencia vive en un solo lugar: la base. Los triggers protegen todo lo que la aplicación guarda. El formulario de cobro también valida los datos para mostrar los errores en cada campo antes de enviar; el procedimiento los vuelve a validar al registrar.</p>
 
 <!-- ===================================================================== 9 · 5.10 -->
 <h2 class="seccion" id="s9" data-indice>9. Pruebas y resultados</h2>
 
 <h3 id="s9-1" data-indice>9.1 Pruebas automatizadas</h3>
-<p>El proyecto tiene pruebas por capa con JUnit 5. Las de persistencia levantan su propio PostgreSQL 16 con Testcontainers, aplican las migraciones y prueban cada repositorio contra la base real; las de la interfaz abren las pantallas y revisan el teclado. <code>./mvnw test</code> ejecuta 678; los 15 recorridos de pantalla (<code>CapturasUiTest</code>) se agregan con <code>-Dui.capturas=true</code> porque necesitan pantalla.</p>
+<p>El proyecto tiene pruebas por capa con JUnit 5. Las de persistencia levantan su propio PostgreSQL 16 con Testcontainers, aplican las migraciones y prueban cada repositorio contra la base real; las de la interfaz abren las pantallas y revisan el teclado. <code>./mvnw test</code> ejecuta 693; con <code>-Dui.capturas=true</code> se agregan 22 que necesitan pantalla: los 15 recorridos de pantalla (<code>CapturasUiTest</code>) y las 7 capturas del reporte en Word (<code>CapturasReporteTest</code>), que reconstruye la base con <code>sql/reconstruccion/</code>.</p>
 <table>
   <caption>Tabla 18. Resultado de la última ejecución de <code>./mvnw test -Dui.capturas=true</code></caption>
   <thead><tr><th>Capa</th><th>Qué prueban</th><th>Pruebas</th><th>Fallos</th></tr></thead>
   <tbody>
-    <tr><td>Dominio</td><td>Reglas puras: estados, inicio de la vigencia, ahorro, dinero, folios, roles</td><td>181</td><td>0</td></tr>
+    <tr><td>Dominio</td><td>Reglas puras: ahorro, dinero, folios, roles y permisos, y la regla de estado que se compara con la función</td><td>170</td><td>0</td></tr>
     <tr><td>Aplicación</td><td>Casos de uso con repositorios en memoria: validaciones, permisos y mensajes</td><td>214</td><td>0</td></tr>
-    <tr><td>Infraestructura</td><td>Repositorios, migraciones, scripts SQL, funciones y procedimiento contra PostgreSQL 16</td><td>135</td><td>0</td></tr>
+    <tr><td>Infraestructura</td><td>Contra PostgreSQL 16: repositorios, migraciones, scripts SQL, archivos de <code>sql/aplicacion/</code>, funciones, el procedimiento (<code>ChargeProcedureTest</code>) y la búsqueda de socios en la base</td><td>161</td><td>0</td></tr>
     <tr><td>Interfaz</td><td>ViewModels y navegación por rol (148) y recorridos de pantalla con teclado (15)</td><td>163</td><td>0</td></tr>
-    <tr><td colspan="2"><strong>Total</strong></td><td><strong>693</strong></td><td><strong>0</strong></td></tr>
+    <tr><td>Capturas del reporte en Word</td><td><code>CapturasReporteTest</code> sobre la base de los scripts</td><td>7</td><td>0</td></tr>
+    <tr><td colspan="2"><strong>Total</strong></td><td><strong>715</strong></td><td><strong>0</strong></td></tr>
   </tbody>
 </table>
-<p><code>ReporteCapturasTest</code>, el recorrido de las capturas de este reporte sobre PostgreSQL, corre aparte con <code>-Dreporte.capturas=true</code>.</p>
+<p><code>CapturasReportePdfTest</code>, el recorrido de las capturas de este reporte sobre PostgreSQL, corre aparte con <code>-Dreporte.capturas=true</code>.</p>
 
 <h3 id="s9-2" data-indice>9.2 Registro de pruebas representativas</h3>
 <table>
@@ -575,8 +595,8 @@ $$;</code></pre>
     <tr><td>PR23</td><td>M02 Después de un cobro</td><td>Cobro de PR18</td><td>Una vencida menos y el cobro en los ingresos de hoy</td><td>3 vencidas y $2,160.00 (Figura 18)</td><td class="ok">Cumple</td></tr>
     <tr><td>PR24</td><td>M02 Estado de la app = <code>fn_estado_socio</code></td><td>18 vencimientos límite con 7/30 y 3/10 días</td><td>El mismo estado en todos</td><td>Iguales en los 36 casos (<code>FnEstadoSocioTest</code>)</td><td class="ok">Cumple</td></tr>
     <tr><td>PR25</td><td>Q01–Q13</td><td><code>02_datos.sql</code></td><td>Lo indicado en la matriz (Tabla 15)</td><td>Anexo B</td><td class="ok">Cumple</td></tr>
-    <tr><td>PR26</td><td>F01, F02 y F03</td><td><code>06_pruebas.sql</code></td><td>Vencimiento a 30 días; estados de la matriz; <code>GYM-0007</code> y <code>GYM-123456</code></td><td>Anexo D</td><td class="ok">Cumple</td></tr>
-    <tr><td>PR27</td><td>P01</td><td>Primera de Fernando Gil, anticipada de Bruno Díaz y la misma operación repetida</td><td>Dos cobros nuevos; el repetido devuelve el primer folio</td><td>Anexo D</td><td class="ok">Cumple</td></tr>
+    <tr><td>PR26</td><td>F01 a F04</td><td><code>06_pruebas.sql</code></td><td>Vencimiento a 30 días; estados de la matriz; <code>GYM-0007</code> y <code>GYM-123456</code>; tipo, inicio y vencimiento de cada socio</td><td>Anexo D</td><td class="ok">Cumple</td></tr>
+    <tr><td>PR27</td><td>P01</td><td>Primera de Fernando Gil, anticipada de Bruno Díaz, la misma operación repetida y un pago de $300.00 por $450.00</td><td>Dos cobros nuevos; el repetido devuelve el primer folio; el insuficiente se rechaza</td><td>Anexo D</td><td class="ok">Cumple</td></tr>
     <tr><td>PR28</td><td>T01</td><td><code>DELETE FROM pago WHERE folio = 'GYM-0001'</code></td><td>Rechazado</td><td>Anexo D: «Los registros de pago no se borran…»</td><td class="ok">Cumple</td></tr>
     <tr><td>PR29</td><td>Scripts y migraciones</td><td>Base de los scripts y base de la app</td><td>Mismo esquema, funciones y triggers</td><td>Iguales (<code>SqlScriptsTest</code>)</td><td class="ok">Cumple</td></tr>
     <tr><td>PR30</td><td>Sin conexión</td><td>PostgreSQL apagado</td><td>La app explica la causa y permite reintentar</td><td>Figura 3</td><td class="ok">Cumple</td></tr>
@@ -614,39 +634,44 @@ cp .env.example .env        # en Windows: copy .env.example .env</code></pre>
 
 <h3 id="s10-4" data-indice>10.4 Crear la base de los scripts y cargar los datos de prueba</h3>
 <p>En Linux o macOS, con el PostgreSQL de Docker:</p>
-<pre class="codigo"><code>sql/crear-base.sh</code></pre>
+<pre class="codigo"><code>sql/reconstruccion/crear-base.sh</code></pre>
 <p>En cualquier sistema (también Windows) con <code>psql</code>, en este orden:</p>
 <pre class="codigo"><code>createdb -U gimnasio gimnasio_proyecto
-psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f sql/01_esquema.sql
-psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f sql/02_datos.sql
-psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f sql/03_consultas.sql
-psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f sql/04_funciones.sql
-psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f sql/05_procedimientos.sql
-psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f sql/06_pruebas.sql</code></pre>
-<p>Con el PostgreSQL de Docker, cada línea se antepone con <code>docker compose exec -T db</code> y el archivo se pasa por la entrada estándar (<code>&lt; sql/01_esquema.sql</code>). La base <code>gimnasio_proyecto</code> queda aparte de la de la aplicación.</p>
+cd sql/reconstruccion
+psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f 01_esquema.sql
+psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f 02_datos.sql
+psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f 03_consultas.sql
+psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f 04_funciones_definidas_por_el_usuario/fn_fecha_vencimiento.sql
+psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f 04_funciones_definidas_por_el_usuario/fn_estado_socio.sql
+psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f 04_funciones_definidas_por_el_usuario/fn_formatear_folio.sql
+psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f 04_funciones_definidas_por_el_usuario/fn_calcular_cobro.sql
+psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f 04_funciones_definidas_por_el_usuario/fn_impedir_borrado.sql
+psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f 05_procedimientos_almacenados/sp_registrar_cobro.sql
+psql -U gimnasio -d gimnasio_proyecto -v ON_ERROR_STOP=1 -f 06_pruebas.sql</code></pre>
+<p>Con el PostgreSQL de Docker, cada línea se antepone con <code>docker compose exec -T db</code> y el archivo se pasa por la entrada estándar (<code>&lt; 01_esquema.sql</code>). La base <code>gimnasio_proyecto</code> queda aparte de la de la aplicación.</p>
 
 <h3 id="s10-5" data-indice>10.5 Iniciar la aplicación</h3>
 <pre class="codigo"><code>./mvnw javafx:run           # en Windows: mvnw.cmd javafx:run</code></pre>
 <p>Al arrancar, la aplicación crea o actualiza su base con las migraciones y abre la pantalla de acceso. Para la demostración con datos, <code>scripts/demo/crear-demo.sh</code> crea la base <code>gimnasio_demo</code> (pide las cuentas al correrlo) y basta con poner en el <code>.env</code> <code>DB_URL=jdbc:postgresql://localhost:5432/gimnasio_demo</code>. Para volver a la base de trabajo se quita esa línea.</p>
 
 <h3 id="s10-6" data-indice>10.6 Ejecutar las pruebas</h3>
-<pre class="codigo"><code>./mvnw test                                                   # 678 pruebas; las de persistencia necesitan Docker
-./mvnw test -Dui.capturas=true                                # las 693, con los 15 recorridos de pantalla
-./mvnw test -Dtest=ReporteCapturasTest -Dreporte.capturas=true   # capturas de este reporte
+<pre class="codigo"><code>./mvnw test                                                   # 693 pruebas; las de persistencia necesitan Docker
+./mvnw test -Dui.capturas=true                                # las 715, con los recorridos y capturas de pantalla
+./mvnw test -Dtest=CapturasReportePdfTest -Dreporte.capturas=true   # capturas de este reporte
 scripts/docs/reporte/generar-reporte.sh                       # vuelve a generar este PDF</code></pre>
 
 <!-- ===================================================================== 11 · 5.12 -->
 <h2 class="seccion" id="s11" data-indice>11. Conclusiones</h2>
 
 <h3 id="s11-1" data-indice>11.1 Resultados alcanzados</h3>
-<p>Gym Desk cumple el alcance planteado: una base relacional de 8 tablas en tercera forma normal, con todas las restricciones de integridad pedidas; cuatro catálogos con CRUD completo y persistente (uno más de los tres requeridos); dos módulos integradores que relacionan socios, planes, métodos, usuarios, pagos y membresías; 13 consultas, 3 funciones propias, 1 procedimiento y 1 trigger documentados en la matriz de evidencias; y 693 pruebas automatizadas sin fallos. Las reglas del negocio se aplican en un solo lugar de la aplicación y, donde corresponde, también en la base, de modo que ni un error de programación ni un acceso directo a PostgreSQL pueden dejar datos inconsistentes.</p>
+<p>Gym Desk cumple el alcance planteado: una base relacional de 8 tablas en tercera forma normal, con todas las restricciones de integridad pedidas; cuatro catálogos con CRUD completo y persistente (uno más de los tres requeridos); dos módulos integradores que relacionan socios, planes, métodos, usuarios, pagos y membresías; 13 consultas, 4 funciones propias, 1 procedimiento y 1 trigger documentados en la matriz de evidencias y usados por la propia aplicación; y 715 pruebas automatizadas sin fallos. Las reglas del negocio se aplican en un solo lugar de la aplicación y, donde corresponde, también en la base, de modo que ni un error de programación ni un acceso directo a PostgreSQL pueden dejar datos inconsistentes.</p>
 <p>Como equipo, el proyecto mostró que las decisiones del modelo se ven después en todo el sistema: no guardar el estado del socio evitó procesos programados y contradicciones entre pantallas; la clave foránea compuesta impidió una clase completa de errores; y escribir las consultas a mano obligó a entender cada <code>JOIN</code> y cada filtro.</p>
 
 <h3 id="s11-2" data-indice>11.2 Limitaciones</h3>
 <ul>
   <li>El recibo se guarda como archivo de texto; no se probó con una impresora física.</li>
-  <li>La aplicación no llama al procedimiento <code>sp_registrar_cobro</code>: implementa el mismo cobro en Java para dar la vista previa y los errores por campo. Ambos caminos se mantienen alineados con pruebas, pero son dos implementaciones.</li>
-  <li>Los scripts de apoyo (<code>crear-base.sh</code>, <code>crear-demo.sh</code>) son de bash; en Windows se sigue el camino manual con <code>psql</code> (sección 10.4).</li>
+  <li>Las reglas del formulario de cobro se revisan dos veces: en la aplicación, para mostrar los errores en cada campo antes de enviar, y en el procedimiento, al registrar. Las pruebas mantienen alineados los dos mensajes.</li>
+  <li>Los scripts de apoyo (<code>sql/reconstruccion/crear-base.sh</code>, <code>crear-demo.sh</code>) son de bash; en Windows se sigue el camino manual con <code>psql</code> (sección 10.4).</li>
   <li>Está pensada para un solo gimnasio y una sola moneda.</li>
 </ul>
 
@@ -663,21 +688,29 @@ scripts/docs/reporte/generar-reporte.sh                       # vuelve a generar
 <div class="anexo"><!--DICCIONARIO--></div>
 
 <h2 class="seccion anexo" id="anexo-b" data-indice>Anexo B. Consultas y sus resultados</h2>
-<p>Resultado de ejecutar cada consulta de <code>sql/03_consultas.sql</code> sobre la base de los scripts con <code>02_datos.sql</code>, al generar este reporte. Las fechas son relativas al día de la ejecución.</p>
+<p>Resultado de ejecutar cada consulta de <code>sql/reconstruccion/03_consultas.sql</code> sobre la base de los scripts con <code>02_datos.sql</code>, al generar este reporte. Las fechas son relativas al día de la ejecución.</p>
 <div class="anexo"><!--CONSULTAS--></div>
 
 <h2 class="seccion anexo" id="anexo-c" data-indice>Anexo C. Código de las funciones, el procedimiento y el trigger</h2>
-<h3>C.1 sql/04_funciones.sql</h3>
-<!--ARCHIVO:sql/04_funciones.sql-->
-<h3>C.2 sql/05_procedimientos.sql</h3>
-<!--ARCHIVO:sql/05_procedimientos.sql-->
+<h3>C.1 04_funciones_definidas_por_el_usuario/fn_fecha_vencimiento.sql</h3>
+<!--ARCHIVO:sql/reconstruccion/04_funciones_definidas_por_el_usuario/fn_fecha_vencimiento.sql-->
+<h3>C.2 04_funciones_definidas_por_el_usuario/fn_estado_socio.sql</h3>
+<!--ARCHIVO:sql/reconstruccion/04_funciones_definidas_por_el_usuario/fn_estado_socio.sql-->
+<h3>C.3 04_funciones_definidas_por_el_usuario/fn_formatear_folio.sql</h3>
+<!--ARCHIVO:sql/reconstruccion/04_funciones_definidas_por_el_usuario/fn_formatear_folio.sql-->
+<h3>C.4 04_funciones_definidas_por_el_usuario/fn_calcular_cobro.sql</h3>
+<!--ARCHIVO:sql/reconstruccion/04_funciones_definidas_por_el_usuario/fn_calcular_cobro.sql-->
+<h3>C.5 04_funciones_definidas_por_el_usuario/fn_impedir_borrado.sql</h3>
+<!--ARCHIVO:sql/reconstruccion/04_funciones_definidas_por_el_usuario/fn_impedir_borrado.sql-->
+<h3>C.6 05_procedimientos_almacenados/sp_registrar_cobro.sql</h3>
+<!--ARCHIVO:sql/reconstruccion/05_procedimientos_almacenados/sp_registrar_cobro.sql-->
 
 <h2 class="seccion anexo" id="anexo-d" data-indice>Anexo D. Ejecución de 06_pruebas.sql</h2>
-<p>Salida de <code>psql</code> al ejecutar <code>sql/06_pruebas.sql</code> sobre la base de los scripts (los avisos <code>NOTICE</code> los escribe el procedimiento), seguida del intento de borrar un cobro.</p>
+<p>Salida de <code>psql</code> al ejecutar <code>sql/reconstruccion/06_pruebas.sql</code> sobre la base de los scripts (los avisos <code>NOTICE</code> los escribe el procedimiento), seguida del intento de borrar un cobro.</p>
 <!--PRUEBAS-SQL-->
 
 <h2 class="seccion anexo" id="anexo-e" data-indice>Anexo E. Evidencias de persistencia desde la aplicación</h2>
-<p>Consultas que hizo <code>ReporteCapturasTest</code> a PostgreSQL después de cada operación hecha en las pantallas de la sección 7. Se numeran E1 a E6 en el orden en que aparecen.</p>
+<p>Consultas que hizo <code>CapturasReportePdfTest</code> a PostgreSQL después de cada operación hecha en las pantallas de la sección 7. Se numeran E1 a E6 en el orden en que aparecen.</p>
 <div class="anexo"><!--EVIDENCIAS-APP--></div>
 
 </body>

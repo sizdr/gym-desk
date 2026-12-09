@@ -44,11 +44,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * cifradas con Argon2id y los datos de scripts/demo/datos-demo.sql. Después de cada operación consulta la base y
  * guarda lo que quedó en {@code target/reporte/evidencias.md}, como prueba de que la app persiste en PostgreSQL.
  *
- * <p>Necesita Docker y pantalla: {@code ./mvnw test -Dtest=ReporteCapturasTest -Dreporte.capturas=true}.
+ * <p>Necesita Docker y pantalla: {@code ./mvnw test -Dtest=CapturasReportePdfTest -Dreporte.capturas=true}.
  * Las capturas quedan en {@code target/reporte/capturas/}; scripts/docs/reporte/generar-reporte.sh las usa.
  */
 @EnabledIfSystemProperty(named = "reporte.capturas", matches = "true")
-class ReporteCapturasTest {
+class CapturasReportePdfTest {
     private static final Path OUT = Path.of("target", "reporte");
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16")
             .withDatabaseName("gimnasio_demo");
@@ -285,7 +285,7 @@ class ReporteCapturasTest {
         capture(scene, "08-socios");
         fire(scene, "so-agregar");
         FxHarness.waitUntil("diálogo de socio", () -> dialog() != null && dialog().lookup("#so-nombre") != null);
-        Scene memberDialog = FxHarness.onFx(ReporteCapturasTest::dialog);
+        Scene memberDialog = FxHarness.onFx(CapturasReportePdfTest::dialog);
         type(memberDialog, "so-nombre", "Laura Medina");
         type(memberDialog, "so-telefono", "555 120 3456");
         type(memberDialog, "so-correo", "laura.medina@correo.mx");
@@ -316,7 +316,7 @@ class ReporteCapturasTest {
         capture(scene, "11-planes");
         fire(scene, "pl-agregar");
         FxHarness.waitUntil("diálogo de plan", () -> dialog() != null && dialog().lookup("#pl-nombre") != null);
-        Scene planDialog = FxHarness.onFx(ReporteCapturasTest::dialog);
+        Scene planDialog = FxHarness.onFx(CapturasReportePdfTest::dialog);
         type(planDialog, "pl-nombre", "Bimestral");
         type(planDialog, "pl-duracion", "60");
         type(planDialog, "pl-precio", "850");
@@ -350,7 +350,7 @@ class ReporteCapturasTest {
         capture(scene, "15-usuarios");
         fire(scene, "us-agregar");
         FxHarness.waitUntil("diálogo de usuario", () -> dialog() != null && dialog().lookup("#us-nombre") != null);
-        Scene userDialog = FxHarness.onFx(ReporteCapturasTest::dialog);
+        Scene userDialog = FxHarness.onFx(CapturasReportePdfTest::dialog);
         type(userDialog, "us-nombre", "Carlos Ruiz");
         type(userDialog, "us-usuario", "carlos");
         FxHarness.runFx(() -> ((javafx.scene.control.ToggleButton) userDialog.lookup("#us-rol-caja")).fire());

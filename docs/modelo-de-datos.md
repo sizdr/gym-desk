@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Base de datos PostgreSQL 16. La fuente del modelo es [`modelo-de-datos.dbml`](modelo-de-datos.dbml), que puede abrirse en [dbdiagram.io](https://dbdiagram.io). El [diagrama](#diagrama) se genera a partir de la base real (ver [Cómo se genera el diagrama](#cómo-se-genera-el-diagrama)). Este documento explica las decisiones que el DBML no alcanza a mostrar.
+Base de datos PostgreSQL 16. La fuente del modelo es [`modelo-de-datos.dbml`](modelo-de-datos.dbml), que puede abrirse en [dbdiagram.io](https://dbdiagram.io). El [diagrama](#diagrama) corresponde con `sql/reconstruccion/01_esquema.sql`; la versión de dbdiagram.io ([`diagrama-dbdiagram.png`](diagrama-dbdiagram.png)) sale de [`diagrama-modelo-de-datos.dbml`](diagrama-modelo-de-datos.dbml). Este documento explica las decisiones que el DBML no alcanza a mostrar.
 
 ## Alcance
 

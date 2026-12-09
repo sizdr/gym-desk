@@ -1,9 +1,9 @@
 """Arma el reporte técnico en PDF a partir de docs/reporte/reporte.html.
 
 Necesita Chrome (o Chromium) y pdftotext (poppler). Lo llama generar-reporte.sh con el nombre de un contenedor de PostgreSQL que ya tiene cargados
-sql/01_esquema.sql, 02_datos.sql, 04_funciones.sql y 05_procedimientos.sql. Este script:
+sql/reconstruccion/01_esquema.sql, 02_datos.sql, las funciones de 04 y el procedimiento de 05. Este script:
 
-  1. corre cada consulta de sql/03_consultas.sql, sql/06_pruebas.sql y el borrado que rechaza el trigger,
+  1. corre cada consulta de 03_consultas.sql, 06_pruebas.sql y el borrado que rechaza el trigger,
      y guarda lo que devuelve la base (los resultados del reporte son reales, no copiados a mano);
   2. pone en la plantilla esos resultados, el diccionario de datos (docs/diccionario-de-datos.md), las
      evidencias de la app (docs/reporte/evidencias.md) y los SVG;
@@ -41,7 +41,7 @@ def psql(contenedor, zona, sql, formato_csv=True):
 
 def consultas_del_archivo():
     """Las consultas de 03_consultas.sql con su id, recurso, necesidad y SQL."""
-    texto = (RAIZ / "sql" / "03_consultas.sql").read_text(encoding="utf-8")
+    texto = (RAIZ / "sql" / "reconstruccion" / "03_consultas.sql").read_text(encoding="utf-8")
     consultas, actual = [], None
     for linea in texto.splitlines():
         cabecera = re.match(r"^-- (Q\d\d) · ([^·]+) · (.+)$", linea)
@@ -91,7 +91,7 @@ def anexo_consultas(contenedor, zona):
 
 
 def salida_pruebas(contenedor, zona):
-    salida, codigo = psql(contenedor, zona, (RAIZ / "sql" / "06_pruebas.sql").read_text(encoding="utf-8"),
+    salida, codigo = psql(contenedor, zona, (RAIZ / "sql" / "reconstruccion" / "06_pruebas.sql").read_text(encoding="utf-8"),
                           formato_csv=False)
     if codigo != 0:
         raise SystemExit(f"06_pruebas.sql falló:\n{salida}")
@@ -218,7 +218,7 @@ def main():
         shutil.rmtree(TRABAJO)
     shutil.copytree(FUENTE / "img", TRABAJO / "img")
     shutil.copy(FUENTE / "reporte.css", TRABAJO / "reporte.css")
-    shutil.copy(RAIZ / "docs" / "diagrama-modelo-de-datos.svg", TRABAJO / "img" / "diagrama-modelo-de-datos.svg")
+    shutil.copy(RAIZ / "docs" / "diagrama-dbdiagram.png", TRABAJO / "img" / "diagrama-dbdiagram.png")
     (TRABAJO / "fuentes").mkdir()
     for fuente in (RAIZ / "src" / "main" / "resources" / "fonts").glob("*.ttf"):
         shutil.copy(fuente, TRABAJO / "fuentes" / fuente.name)
