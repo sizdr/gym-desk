@@ -10,8 +10,15 @@ Arquitectura por capas (hexagonal): el dominio es Java puro y no depende de nada
 |---|---|
 | `domain` | Entidades, value objects y reglas creados a partir de la especificación |
 | `application` | `Authenticate`, `GetGymInfo`, `GetSettings`/`UpdateSettings`, el catálogo de métodos de pago, los planes (con su ahorro), los usuarios (con el primer administrador) el cobro de membresías con su recibo y el resumen del día (tablero); `Authorizer`, `ValidationException` y `NotFoundException` en `shared/` |
-| `infrastructure` | Conexión a PostgreSQL, migraciones (esquema, datos iniciales, planes, cobros y el recorte del alcance), transacciones `SERIALIZABLE` con reintento, repositorios de usuarios, configuración, folios, métodos de pago, planes, socios, membresías y cobros, `Argon2PasswordHasher`, recibo como archivo de texto, lectura del `.env` y creación del primer administrador al arrancar |
-| `ui` | Arranque, acceso con `Authenticate`, menú lateral y cabecera con permisos por rol, Configuración y métodos de pago, el catálogo de Socios, y piezas comunes en `ui/common/`. El resto de las pantallas de negocio aún no existe: cada sección muestra qué le falta. Detalle y validación en [ui.md](ui.md) |
+| `infrastructure` | Conexión a PostgreSQL, migraciones V1 a V8, transacciones `SERIALIZABLE` con reintento, repositorios de usuarios, configuración, folios, métodos de pago, planes, socios, membresías y cobros (su SQL vive en `sql/aplicacion/` y lo lee `SqlFiles`; el cobro llama a `sp_registrar_cobro`, la vista previa a `fn_calcular_cobro` y el estado de los socios sale de `fn_estado_socio`), `Argon2PasswordHasher`, recibo como archivo de texto, lectura del `.env` y creación del primer administrador al arrancar |
+| `ui` | Arranque, acceso con `Authenticate`, menú lateral y cabecera con permisos por rol y búsqueda de socios, Tablero, Cobrar membresía, Socios, Planes, Usuarios, Configuración con métodos de pago, y piezas comunes en `ui/common/`. Detalle y validación en [ui.md](ui.md) |
+
+## Reporte técnico
+
+Hay dos versiones del reporte del proyecto final:
+
+- [`reporte/Reporte-Gym-Desk.pdf`](reporte/Reporte-Gym-Desk.pdf): los 12 apartados de la guía (5.1 a 5.12) y los anexos. Su fuente es `reporte/reporte.html` (con `reporte.css`, las figuras de `reporte/img/` y las evidencias de `reporte/evidencias.md`). Se genera con `scripts/docs/reporte/generar-reporte.sh`, que levanta un PostgreSQL temporal en Docker con los scripts de `sql/reconstruccion/`, corre las consultas y `06_pruebas.sql` para que los resultados salgan de la base, incluye el diccionario y lo imprime con Chrome (necesita también `pdftotext`). Sus capturas salen de la app real con los datos de demostración: `./mvnw test -Dtest=CapturasReportePdfTest -Dreporte.capturas=true` (luego se copian a `reporte/img/` y `reporte/evidencias.md`).
+- [`reporte-tecnico.docx`](reporte-tecnico.docx): los apartados 5.2, 5.3 y 5.6 a 5.9, con el diagrama de dbdiagram.io. Sus capturas salen de `CapturasReporteTest` sobre la base de `sql/reconstruccion/`.
 
 ## Modelo de datos
 
@@ -31,29 +38,31 @@ Qué envía la UI a cada caso de uso, qué recibe y cómo falla (implementados y
 
 ## Estructura
 
-Paquete base: `dev.gimnasio.sistemagimnasio`. Lo marcado como *(planeado)* aún no existe en disco.
+Paquete base: `dev.gimnasio.sistemagimnasio`.
 
 ```
 gym-desk/
 ├── pom.xml
 ├── docker-compose.yml           PostgreSQL de desarrollo (contraseña en .env, ver .env.example)
 ├── .github/workflows/           pruebas en GitHub Actions
-├── docs/                        este README, contratos, modelo de datos y UI
+├── docs/                        este README, contratos, modelo de datos, UI y el reporte técnico
+├── sql/
+│   ├── reconstruccion/          scripts del proyecto de Bases de Datos: 01 a 06 y crear-base.sh (ver sql/README.md)
+│   └── aplicacion/<tema>/       el SQL de los repositorios: un archivo por sentencia
 ├── scripts/dev/                 crear-admin-dev.sh (administrador de desarrollo)
 ├── scripts/demo/                crear-demo.sh y datos-demo.sql (base aparte para la demostración)
+├── scripts/docs/reporte/        generar-reporte.sh y construir.py (reporte técnico en PDF)
 └── src/
     ├── main/java/dev/gimnasio/sistemagimnasio/
     │   ├── Launcher, App, Wiring        arranque y raíz de composición (conecta infraestructura y UI)
     │   │
     │   ├── domain/                      Java puro: reglas y conceptos del negocio
-    │   │   ├── payment/                 Folio, CashPayment, PaymentMethod (lo comparten billing y sales)
+    │   │   ├── payment/                 Folio, FolioSeries, CashPayment, PaymentMethod
     │   │   ├── shared/                  Money, DomainException
-    │   │   ├── member/                  Member, Membership, Plan, MemberStatus, MembershipRules, Deactivation, Phone, Email
-    │   │   ├── billing/                 MembershipPayment
-    │   │   ├── sales/                   Sale, SaleLine
-    │   │   ├── inventory/               Product, StockMovement, ProductCategory, MovementReason
+    │   │   ├── member/                  Member, Membership, Plan, PlanSavings, MemberStatus, MembershipRules, Deactivation, Phone, Email
+    │   │   ├── billing/                 MembershipPayment, ChargeKind
     │   │   ├── settings/                GymSettings
-    │   │   └── user/                    User, Role, Permission
+    │   │   └── user/                    User, Role, Permission, PasswordPolicy
     │   │
     │   ├── application/                 lo que el sistema hace
     │   │   ├── shared/                  Authorizer, ValidationException, NotFoundException
@@ -69,33 +78,42 @@ gym-desk/
     │   │       ├── paymentmethods/      List, Create, Update, SetActive y Delete de métodos de pago
     │   │       ├── plans/               ListPlans, PreviewPlanSavings, Create, Update, SetActive y DeletePlan
     │   │       ├── users/               ListUsers, Create, Update, SetActive y DeleteUser; CreateInitialAdmin
+    │   │       ├── members/             SearchMembers, RegisterMember, UpdateMember y DeleteMember
     │   │       ├── billing/             ListChargeOptions, PreviewMembershipCharge, ChargeMembership y el recibo
-    │   │       └── (planeado)           alta, edición, borrado y búsqueda de socios, y resumen del día (ver contratos.md)
+    │   │       └── summary/             GetDaySummary (tablero de vigencias)
     │   │
     │   ├── infrastructure/              implementa los puertos
-    │   │   ├── persistence/             DatabaseConfig, Database (HikariCP + Flyway), JdbiTransactionRunner, Postgres*Repository
+    │   │   ├── persistence/             DatabaseConfig, Database (HikariCP + Flyway), JdbiTransactionRunner, SqlFiles, Postgres*Repository
     │   │   ├── security/                Argon2PasswordHasher
     │   │   ├── printing/                TextFileReceiptPrinter (recibo de cobro como archivo de texto)
-    │   │   └── backup/                  (planeado) pg_dump diario
+    │   │   ├── config/                  lectura del .env y de las variables del sistema
+    │   │   └── bootstrap/               InitialAdminSetup (primer administrador al arrancar)
     │   │
     │   └── ui/                          una carpeta por pantalla (controlador + ViewModel); ver docs/ui.md
     │       ├── GymDeskUi                entrada de la capa de UI
     │       ├── startup/                 conexión, migraciones y reintento
-    │       ├── login/                   acceso (LoginController, LoginViewModel)
-    │       ├── shell/                   menú lateral, cabecera, rutas por permiso y avisos de secciones pendientes
-    │       ├── common/                  Background, ErrorReport, FieldErrors, Session, Formats, Inputs, Dialogs, Themes…
-    │       └── (planeado)               una carpeta por pantalla de negocio: plans/, settings/, members/, billing/…
+    │       ├── login/                   acceso
+    │       ├── shell/                   menú lateral, cabecera, rutas por permiso y la búsqueda flotante
+    │       ├── dashboard/               Tablero
+    │       ├── billing/                 Cobrar membresía
+    │       ├── members/                 Socios y la búsqueda del encabezado
+    │       ├── plans/                   Planes
+    │       ├── users/                   Usuarios
+    │       ├── settings/                Configuración y métodos de pago
+    │       └── common/                  Background, ErrorReport, FieldErrors, Session, Formats, Inputs, Dialogs, Themes…
     │
     ├── main/resources/
-    │   ├── db/migration/                V1__esquema_inicial.sql (todo el modelo), V2__configuracion_inicial.sql (reglas y datos iniciales), V3__planes.sql (referencia mensual), V4__cobros.sql (tipo de cobro y operación), V5__alcance_proyecto.sql (quita productos, ventas e inventario)
+    │   ├── db/migration/                V1 esquema, V2 configuración inicial, V3 planes, V4 cobros, V5 recorte del alcance,
+    │   │                                V6 funciones y procedimiento, V7 fn_calcular_cobro, V8 prefijo de folio de 8 caracteres
     │   ├── fxml/  css/  fonts/  icons/  vistas, tema, Instrument Sans e iconos Lucide de la UI
     │   └── logback.xml                  registros a consola y archivo
     │
     ├── test/java/dev/gimnasio/sistemagimnasio/
     │   ├── domain/                      reglas del dominio, sin base ni JavaFX
     │   ├── application/                 casos de uso con repositorios falsos en memoria (application/fakes)
-    │   ├── infrastructure/              repositorios y esquema contra PostgreSQL (Testcontainers) y el hasher
-    │   └── ui/                          ViewModels y piezas comunes; capturas/ abre la UI real (opcional)
+    │   ├── infrastructure/              repositorios, scripts SQL, funciones y procedimiento contra PostgreSQL (Testcontainers)
+    │   ├── ui/                          ViewModels y piezas comunes; capturas/ abre la UI real (opcional)
+    │   └── CapturasReporteTest, CapturasReportePdfTest   capturas de los reportes con la app real (opcionales)
     └── test/resources/logback-test.xml  en las pruebas, solo avisos en consola
 ```
 

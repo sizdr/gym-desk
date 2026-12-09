@@ -1,5 +1,5 @@
 // Modelo de datos del sistema de gestión de gimnasio (PostgreSQL 16).
-// Corresponde con las migraciones V1 a V5 de src/main/resources/db/migration.
+// Corresponde con las migraciones V1 a V5 y V8 de src/main/resources/db/migration (V6 y V7 son funciones y procedimiento).
 // Alcance: socios, planes, métodos de pago, usuarios y cobro de membresías.
 
 Enum rol_usuario {
