@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import static dev.gimnasio.sistemagimnasio.infrastructure.persistence.SqlFiles.sql;
+
 public final class PostgresPlanRepository implements PlanRepository {
     private final Jdbi jdbi;
 
@@ -21,22 +23,14 @@ public final class PostgresPlanRepository implements PlanRepository {
 
     @Override
     public List<Plan> findAll() {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT id, nombre, duracion_dias, precio, referencia_mensual_id, activo
-                        FROM plan_membresia
-                        ORDER BY id
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("planes/buscar_todos"))
                 .map(PostgresPlanRepository::map)
                 .list());
     }
 
     @Override
     public Optional<Plan> findById(long id) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT id, nombre, duracion_dias, precio, referencia_mensual_id, activo
-                        FROM plan_membresia
-                        WHERE id = :id
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("planes/buscar_por_id"))
                 .bind("id", id)
                 .map(PostgresPlanRepository::map)
                 .findOne());
@@ -44,14 +38,7 @@ public final class PostgresPlanRepository implements PlanRepository {
 
     @Override
     public boolean existsByName(String name, Long excludeId) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT EXISTS (
-                            SELECT 1
-                            FROM plan_membresia
-                            WHERE LOWER(nombre) = LOWER(:nombre)
-                              AND (CAST(:excludeId AS BIGINT) IS NULL OR id <> CAST(:excludeId AS BIGINT))
-                        )
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("planes/existe_nombre"))
                 .bind("nombre", name)
                 .bind("excludeId", excludeId)
                 .mapTo(Boolean.class)
@@ -60,10 +47,7 @@ public final class PostgresPlanRepository implements PlanRepository {
 
     @Override
     public Plan insert(Plan plan) {
-        long id = jdbi.withHandle(handle -> handle.createUpdate("""
-                        INSERT INTO plan_membresia (nombre, duracion_dias, precio, referencia_mensual_id, activo)
-                        VALUES (:nombre, :duracion, :precio, :referencia, :activo)
-                        """)
+        long id = jdbi.withHandle(handle -> handle.createUpdate(sql("planes/insertar"))
                 .bind("nombre", plan.name())
                 .bind("duracion", plan.durationDays())
                 .bind("precio", plan.price().amount())
@@ -77,15 +61,7 @@ public final class PostgresPlanRepository implements PlanRepository {
 
     @Override
     public void update(Plan plan) {
-        int updated = jdbi.withHandle(handle -> handle.createUpdate("""
-                        UPDATE plan_membresia
-                        SET nombre                = :nombre,
-                            duracion_dias         = :duracion,
-                            precio                = :precio,
-                            referencia_mensual_id = :referencia,
-                            activo                = :activo
-                        WHERE id = :id
-                        """)
+        int updated = jdbi.withHandle(handle -> handle.createUpdate(sql("planes/actualizar"))
                 .bind("id", plan.id())
                 .bind("nombre", plan.name())
                 .bind("duracion", plan.durationDays())
@@ -100,13 +76,7 @@ public final class PostgresPlanRepository implements PlanRepository {
 
     @Override
     public boolean hasMemberships(long id) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT EXISTS (
-                            SELECT 1
-                            FROM membresia
-                            WHERE plan_id = :id
-                        )
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("planes/tiene_membresias"))
                 .bind("id", id)
                 .mapTo(Boolean.class)
                 .one());
@@ -114,12 +84,7 @@ public final class PostgresPlanRepository implements PlanRepository {
 
     @Override
     public List<String> namesReferencing(long id) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT nombre
-                        FROM plan_membresia
-                        WHERE referencia_mensual_id = :id
-                        ORDER BY LOWER(nombre)
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("planes/nombres_que_lo_referencian"))
                 .bind("id", id)
                 .mapTo(String.class)
                 .list());
@@ -127,10 +92,7 @@ public final class PostgresPlanRepository implements PlanRepository {
 
     @Override
     public void delete(long id) {
-        jdbi.useHandle(handle -> handle.createUpdate("""
-                        DELETE FROM plan_membresia
-                        WHERE id = :id
-                        """)
+        jdbi.useHandle(handle -> handle.createUpdate(sql("planes/eliminar"))
                 .bind("id", id)
                 .execute());
     }

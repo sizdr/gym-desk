@@ -1,9 +1,11 @@
 package dev.gimnasio.sistemagimnasio.application.usecase.members;
 
+import dev.gimnasio.sistemagimnasio.application.port.out.MembershipRepository.Standing;
 import dev.gimnasio.sistemagimnasio.domain.member.Email;
 import dev.gimnasio.sistemagimnasio.domain.member.Member;
 import dev.gimnasio.sistemagimnasio.domain.member.MemberStatus;
 import dev.gimnasio.sistemagimnasio.domain.member.Membership;
+import dev.gimnasio.sistemagimnasio.domain.member.MembershipRules;
 import dev.gimnasio.sistemagimnasio.domain.member.Phone;
 import org.junit.jupiter.api.Test;
 
@@ -17,8 +19,12 @@ class MemberRowsTest {
             LocalDate.of(2026, 1, 10));
 
     private static MemberRow row(LocalDate end) {
-        Membership latest = end == null ? null : new Membership(1L, 7, 1, 1, end.minusDays(30), end);
-        return MemberRows.of(ANA, latest, end == null ? null : "Mensual", TODAY, 7, 30);
+        if (end == null) {
+            return MemberRows.of(ANA, null, null, TODAY, 30);
+        }
+        Membership latest = new Membership(1L, 7, 1, 1, end.minusDays(30), end);
+        Standing standing = new Standing(latest, MembershipRules.statusOf(latest, TODAY, 7, 30));
+        return MemberRows.of(ANA, standing, "Mensual", TODAY, 30);
     }
 
     @Test

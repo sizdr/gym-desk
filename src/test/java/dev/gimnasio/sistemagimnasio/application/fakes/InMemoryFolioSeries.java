@@ -36,7 +36,6 @@ public final class InMemoryFolioSeries implements FolioSeriesRepository {
         put(series);
     }
 
-    @Override
     public Folio next(String series) {
         guard.check("next");
         long number = last.merge(series, 1L, Long::sum);

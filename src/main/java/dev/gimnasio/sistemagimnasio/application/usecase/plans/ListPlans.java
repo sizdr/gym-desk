@@ -6,16 +6,13 @@ import dev.gimnasio.sistemagimnasio.domain.member.Plan;
 import dev.gimnasio.sistemagimnasio.domain.user.Permission;
 import dev.gimnasio.sistemagimnasio.domain.user.User;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 public final class ListPlans {
-    private static final Comparator<Plan> ORDER = Comparator.comparing((Plan plan) -> !plan.active())
-            .thenComparingInt(Plan::durationDays)
-            .thenComparing(plan -> plan.name().toLowerCase());
-
     private final PlanRepository plans;
     private final Authorizer authorizer;
 
@@ -24,10 +21,11 @@ public final class ListPlans {
         this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
     }
 
-    /** Primero los activos; en cada grupo, por duración y luego por nombre. */
+    /** En el orden del repositorio: primero los activos; en cada grupo, por duración y luego por nombre. */
     public List<PlanRow> execute(User actor) {
         authorizer.require(actor, Permission.MANAGE_PLANS);
-        Map<Long, Plan> byId = PlanRules.byId(plans);
-        return byId.values().stream().sorted(ORDER).map(plan -> PlanRules.toRow(plan, byId)).toList();
+        List<Plan> all = plans.findAll();
+        Map<Long, Plan> byId = all.stream().collect(Collectors.toMap(Plan::id, Function.identity()));
+        return all.stream().map(plan -> PlanRow.of(plan, byId)).toList();
     }
 }

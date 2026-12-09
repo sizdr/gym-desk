@@ -1,8 +1,8 @@
 package dev.gimnasio.sistemagimnasio.ui.billing;
 
+import dev.gimnasio.sistemagimnasio.application.readmodel.PaymentRow;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.ChargeMembershipResult;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.ChargePreview;
-import dev.gimnasio.sistemagimnasio.application.usecase.billing.PaymentRow;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.PlanOption;
 import dev.gimnasio.sistemagimnasio.application.usecase.members.MemberRow;
 import dev.gimnasio.sistemagimnasio.application.usecase.paymentmethods.PaymentMethodItem;

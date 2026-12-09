@@ -1,7 +1,7 @@
 package dev.gimnasio.sistemagimnasio.application.fakes;
 
 import dev.gimnasio.sistemagimnasio.application.port.out.ReceiptPrinter;
-import dev.gimnasio.sistemagimnasio.application.usecase.billing.MembershipReceipt;
+import dev.gimnasio.sistemagimnasio.application.readmodel.MembershipReceipt;
 
 import java.util.ArrayList;
 import java.util.List;

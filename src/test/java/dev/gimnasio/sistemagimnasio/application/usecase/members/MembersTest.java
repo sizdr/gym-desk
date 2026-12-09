@@ -6,6 +6,8 @@ import dev.gimnasio.sistemagimnasio.application.fakes.InMemoryMemberships;
 import dev.gimnasio.sistemagimnasio.application.fakes.InMemoryPlans;
 import dev.gimnasio.sistemagimnasio.application.fakes.InMemorySettings;
 import dev.gimnasio.sistemagimnasio.application.fakes.InMemoryUsers;
+import dev.gimnasio.sistemagimnasio.application.readmodel.MemberSort;
+import dev.gimnasio.sistemagimnasio.application.readmodel.SearchMembersQuery;
 import dev.gimnasio.sistemagimnasio.application.shared.Authorizer;
 import dev.gimnasio.sistemagimnasio.application.shared.NotFoundException;
 import dev.gimnasio.sistemagimnasio.application.shared.ValidationException;
@@ -35,15 +37,15 @@ class MembersTest {
     final InMemoryUsers users = new InMemoryUsers();
     final User admin = users.admin();
     final User caja = users.add("carlos", Role.CAJA, true);
-    final InMemoryMembers members = new InMemoryMembers();
-    final InMemoryMemberships memberships = new InMemoryMemberships();
-    final InMemoryPlans plans = new InMemoryPlans();
     final InMemorySettings settings = new InMemorySettings();
+    final InMemoryPlans plans = new InMemoryPlans();
+    final InMemoryMemberships memberships = new InMemoryMemberships(settings, plans);
+    final InMemoryMembers members = new InMemoryMembers(memberships, plans);
     final ImmediateTransactions transactions = new ImmediateTransactions();
     final Authorizer authorizer = new Authorizer(users);
     final long mensual = plans.add("Mensual", 30, "450", null, true).id();
 
-    final SearchMembers search = new SearchMembers(members, memberships, plans, settings, authorizer, clock);
+    final SearchMembers search = new SearchMembers(members, settings, authorizer, clock);
     final RegisterMember register = new RegisterMember(members, memberships, plans, settings, transactions, authorizer, clock);
     final UpdateMember update = new UpdateMember(members, memberships, plans, settings, transactions, authorizer, clock);
     final DeleteMember delete = new DeleteMember(members, transactions, authorizer);

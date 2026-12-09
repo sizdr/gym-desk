@@ -50,6 +50,18 @@ class PostgresPlanRepositoryTest {
     }
 
     @Test
+    void todos_primeroLosActivos_luegoPorDuracionYNombre_sinDistinguirAcentos() {
+        insert("Anual", 365, "3800", null);
+        repository.insert(new Plan(null, "Día de prueba", 1, Money.of("60"), null, false));
+        insert("Mensual", 30, "450", null);
+        insert("Ámbar mensual", 30, "500", null);
+        insert("Semanal", 7, "150", null);
+
+        assertEquals(List.of("Semanal", "Ámbar mensual", "Mensual", "Anual", "Día de prueba"),
+                repository.findAll().stream().map(Plan::name).toList());
+    }
+
+    @Test
     void actualizar_cambiaTodosLosCampos_incluidaLaReferencia() {
         Plan mensual = insert("Mensual", 30, "450", null);
         Plan anual = insert("Anual", 365, "3800", mensual.id());

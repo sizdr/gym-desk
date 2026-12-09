@@ -24,8 +24,8 @@ public final class DeleteMember {
     public void execute(User actor, long memberId) {
         transactions.run(() -> {
             authorizer.require(actor, Permission.EDIT_MEMBERS);
-            Member member = MemberRules.find(members, memberId);
-            MemberRules.requireNoPayments(members, member);
+            Member member = MemberValidation.requireExisting(members, memberId);
+            MemberValidation.requireNoPayments(members, member);
             members.delete(memberId);
         });
     }

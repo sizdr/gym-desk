@@ -7,6 +7,8 @@ import org.jdbi.v3.core.Jdbi;
 import java.util.Currency;
 import java.util.Objects;
 
+import static dev.gimnasio.sistemagimnasio.infrastructure.persistence.SqlFiles.sql;
+
 public final class PostgresSettingsRepository implements SettingsRepository {
     private static final String MISSING = "Falta la configuración del gimnasio.";
 
@@ -18,18 +20,7 @@ public final class PostgresSettingsRepository implements SettingsRepository {
 
     @Override
     public GymSettings get() {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT nombre_gimnasio,
-                               direccion,
-                               telefono,
-                               logotipo,
-                               leyenda_recibo,
-                               moneda,
-                               dias_aviso,
-                               dias_baja_automatica
-                        FROM configuracion
-                        WHERE id = 1
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("configuracion/leer"))
                 .map((rs, ctx) -> new GymSettings(
                         rs.getString("nombre_gimnasio"),
                         rs.getString("direccion"),
@@ -45,18 +36,7 @@ public final class PostgresSettingsRepository implements SettingsRepository {
 
     @Override
     public void save(GymSettings settings) {
-        int updated = jdbi.withHandle(handle -> handle.createUpdate("""
-                        UPDATE configuracion
-                        SET nombre_gimnasio      = :nombre,
-                            direccion            = :direccion,
-                            telefono             = :telefono,
-                            logotipo             = :logotipo,
-                            leyenda_recibo       = :leyenda,
-                            moneda               = :moneda,
-                            dias_aviso           = :aviso,
-                            dias_baja_automatica = :baja
-                        WHERE id = 1
-                        """)
+        int updated = jdbi.withHandle(handle -> handle.createUpdate(sql("configuracion/guardar"))
                 .bind("nombre", settings.gymName())
                 .bind("direccion", settings.address())
                 .bind("telefono", settings.phone())

@@ -31,7 +31,7 @@ Table configuracion {
 
 Table folio_secuencia {
   serie varchar(10) [pk, note: "Solo 'COBRO'"]
-  prefijo varchar(20) [not null, note: 'CHECK prefijo ~ ^[A-Z0-9-]{1,8}$']
+  prefijo varchar(8) [not null, note: 'CHECK prefijo ~ ^[A-Z0-9-]{1,8}$']
   ultimo bigint [not null, default: 0]
   ancho smallint [not null, default: 4]
 

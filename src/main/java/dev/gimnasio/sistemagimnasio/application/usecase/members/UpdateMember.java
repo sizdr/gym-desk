@@ -40,14 +40,14 @@ public final class UpdateMember {
     public MemberRow execute(User actor, long memberId, MemberCommand command) {
         return transactions.inTransaction(() -> {
             authorizer.require(actor, Permission.EDIT_MEMBERS);
-            MemberRules.find(members, memberId);
+            MemberValidation.requireExisting(members, memberId);
             LocalDate today = LocalDate.now(clock);
             // La fecha de alta no puede quedar después de su primera membresía.
             LocalDate firstStart = memberships.findByMember(memberId).stream()
                     .map(Membership::start).min(LocalDate::compareTo).orElse(null);
-            Member updated = MemberRules.validMember(command, memberId, today, firstStart, members);
+            Member updated = MemberValidation.validMember(command, memberId, today, firstStart, members);
             members.update(updated);
-            return MemberRules.row(updated, memberships, plans, settings, today);
+            return MemberRows.of(updated, memberships, plans, settings, today);
         });
     }
 }

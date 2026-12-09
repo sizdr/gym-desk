@@ -43,8 +43,8 @@ public final class RegisterMember {
         return transactions.inTransaction(() -> {
             authorizer.require(actor, Permission.EDIT_MEMBERS);
             LocalDate today = LocalDate.now(clock);
-            Member saved = members.insert(MemberRules.validMember(command, null, today, null, members));
-            return MemberRules.row(saved, memberships, plans, settings, today);
+            Member saved = members.insert(MemberValidation.validMember(command, null, today, null, members));
+            return MemberRows.of(saved, memberships, plans, settings, today);
         });
     }
 }

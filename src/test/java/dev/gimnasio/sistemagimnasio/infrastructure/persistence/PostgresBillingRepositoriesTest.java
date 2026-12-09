@@ -1,5 +1,6 @@
 package dev.gimnasio.sistemagimnasio.infrastructure.persistence;
 
+import dev.gimnasio.sistemagimnasio.application.port.out.MembershipPaymentRepository.NewCharge;
 import dev.gimnasio.sistemagimnasio.application.port.out.MembershipPaymentRepository.RecordedPayment;
 import dev.gimnasio.sistemagimnasio.domain.billing.ChargeKind;
 import dev.gimnasio.sistemagimnasio.domain.billing.MembershipPayment;
@@ -18,10 +19,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
-import static dev.gimnasio.sistemagimnasio.infrastructure.persistence.TestDatabase.UNIQUE_VIOLATION;
-import static dev.gimnasio.sistemagimnasio.infrastructure.persistence.TestDatabase.assertRejected;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -34,7 +34,6 @@ class PostgresBillingRepositoriesTest {
     private PostgresMemberRepository members;
     private PostgresMembershipRepository memberships;
     private PostgresMembershipPaymentRepository payments;
-    private PostgresFolioSeriesRepository folios;
     private long usuario;
     private long socio;
     private long plan;
@@ -47,7 +46,6 @@ class PostgresBillingRepositoriesTest {
         members = new PostgresMemberRepository(jdbi);
         memberships = new PostgresMembershipRepository(jdbi);
         payments = new PostgresMembershipPaymentRepository(jdbi, ZONE);
-        folios = new PostgresFolioSeriesRepository(jdbi);
         usuario = id("INSERT INTO usuario (nombre, nombre_usuario, contrasena_hash, rol) VALUES ('Ana', 'ana', 'h', 'caja')");
         socio = id("INSERT INTO socio (nombre, telefono, correo, fecha_alta) VALUES ('Luis Mora', '5512345678', 'luis@gym.mx', '2026-11-01')");
         plan = id("INSERT INTO plan_membresia (nombre, duracion_dias, precio) VALUES ('Mensual', 30, 450)");
@@ -58,9 +56,47 @@ class PostgresBillingRepositoriesTest {
         return jdbi.withHandle(handle -> handle.createQuery(insert + " RETURNING id").mapTo(Long.class).one());
     }
 
-    private MembershipPayment payment(String folio, LocalDateTime when, String received) {
-        return new MembershipPayment(null, new Folio(folio), when, socio, plan, efectivo, Money.of("450"),
-                received == null ? null : Money.of(received), usuario);
+    /** Un cobro de otro día: {@code register} siempre cobra hoy. */
+    private MembershipPayment paid(String folio, LocalDateTime when, String received, ChargeKind kind, String operation) {
+        Money cash = received == null ? null : Money.of(received);
+        long id = jdbi.withHandle(handle -> handle.createQuery("""
+                        INSERT INTO pago (folio, fecha_hora, socio_id, usuario_id, metodo_pago_id, monto,
+                                          efectivo_recibido, tipo_cobro, operacion_id)
+                        VALUES (:folio, :fecha, :socio, :usuario, :metodo, 450, :recibido,
+                                CAST(:tipo AS tipo_cobro), :operacion)
+                        RETURNING id""")
+                .bind("folio", folio)
+                .bind("fecha", when.atZone(ZONE).toOffsetDateTime())
+                .bind("socio", socio)
+                .bind("usuario", usuario)
+                .bind("metodo", efectivo)
+                .bind("recibido", cash == null ? null : cash.amount())
+                .bind("tipo", kind.name().toLowerCase(Locale.ROOT))
+                .bind("operacion", operation)
+                .mapTo(Long.class)
+                .one());
+        return new MembershipPayment(id, new Folio(folio), when, socio, plan, efectivo, Money.of("450"), cash, usuario);
+    }
+
+    private Membership covered(long paymentId, LocalDate start, LocalDate end) {
+        long id = id("INSERT INTO membresia (socio_id, plan_id, pago_id, fecha_inicio, fecha_vencimiento) VALUES ("
+                + socio + ", " + plan + ", " + paymentId + ", '" + start + "', '" + end + "')");
+        return new Membership(id, socio, plan, paymentId, start, end);
+    }
+
+    private void startSeries(int last) {
+        jdbi.useHandle(handle -> {
+            handle.execute("INSERT INTO configuracion (nombre_gimnasio) VALUES ('Gym')");
+            handle.execute("INSERT INTO folio_secuencia (serie, prefijo, ultimo) VALUES ('COBRO', 'GYM-', ?)", last);
+        });
+    }
+
+    private NewCharge charge(String operation) {
+        return new NewCharge(socio, plan, efectivo, Money.of("500"), null, usuario, operation);
+    }
+
+    private String folioOf(long paymentId) {
+        return payments.findById(paymentId).orElseThrow().payment().folio().value();
     }
 
     @Test
@@ -73,8 +109,8 @@ class PostgresBillingRepositoriesTest {
     @Test
     void guardaElCobroConSuTipo_yLoLeeConLaMismaHoraLocal() {
         LocalDateTime when = LocalDateTime.of(2026, 11, 12, 21, 45, 10);
-        MembershipPayment saved = payments.insert(payment("GYM-0001", when, "500"), ChargeKind.REACTIVACION, "op-1");
-        memberships.insert(new Membership(null, socio, plan, saved.id(), LocalDate.of(2026, 11, 12), LocalDate.of(2026, 12, 12)));
+        MembershipPayment saved = paid("GYM-0001", when, "500", ChargeKind.REACTIVACION, "op-1");
+        covered(saved.id(), LocalDate.of(2026, 11, 12), LocalDate.of(2026, 12, 12));
 
         RecordedPayment read = payments.findById(saved.id()).orElseThrow();
 
@@ -87,8 +123,8 @@ class PostgresBillingRepositoriesTest {
     }
 
     private long paidAt(String folio, LocalDateTime when) {
-        MembershipPayment saved = payments.insert(payment(folio, when, null), ChargeKind.PRIMERA, "op-" + folio);
-        memberships.insert(new Membership(null, socio, plan, saved.id(), when.toLocalDate(), when.toLocalDate().plusDays(30)));
+        MembershipPayment saved = paid(folio, when, null, ChargeKind.PRIMERA, "op-" + folio);
+        covered(saved.id(), when.toLocalDate(), when.toLocalDate().plusDays(30));
         return saved.id();
     }
 
@@ -126,27 +162,18 @@ class PostgresBillingRepositoriesTest {
 
     @Test
     void sinEfectivoRecibido_quedaVacio() {
-        MembershipPayment saved = payments.insert(payment("GYM-0001", LocalDateTime.of(2026, 11, 12, 9, 0), null),
-                ChargeKind.PRIMERA, "op-1");
-        memberships.insert(new Membership(null, socio, plan, saved.id(), LocalDate.of(2026, 11, 12), LocalDate.of(2026, 12, 12)));
+        long saved = paidAt("GYM-0001", LocalDateTime.of(2026, 11, 12, 9, 0));
 
-        assertEquals(null, payments.findById(saved.id()).orElseThrow().payment().cashReceived());
-    }
-
-    @Test
-    void laMismaOperacion_noSeGuardaDosVeces() {
-        payments.insert(payment("GYM-0001", LocalDateTime.of(2026, 11, 12, 9, 0), null), ChargeKind.PRIMERA, "op-1");
-        assertRejected(UNIQUE_VIOLATION, () -> payments.insert(
-                payment("GYM-0002", LocalDateTime.of(2026, 11, 12, 9, 1), null), ChargeKind.PRIMERA, "op-1"));
+        assertEquals(null, payments.findById(saved).orElseThrow().payment().cashReceived());
     }
 
     @Test
     void membresias_porSocioEnOrden_yPorCobro() {
-        MembershipPayment p1 = payments.insert(payment("GYM-0001", LocalDateTime.of(2026, 11, 1, 9, 0), null), ChargeKind.PRIMERA, "a");
-        MembershipPayment p2 = payments.insert(payment("GYM-0002", LocalDateTime.of(2026, 11, 20, 9, 0), null),
+        MembershipPayment p1 = paid("GYM-0001", LocalDateTime.of(2026, 11, 1, 9, 0), null, ChargeKind.PRIMERA, "a");
+        MembershipPayment p2 = paid("GYM-0002", LocalDateTime.of(2026, 11, 20, 9, 0), null,
                 ChargeKind.RENOVACION_ANTICIPADA, "b");
-        Membership second = memberships.insert(new Membership(null, socio, plan, p2.id(), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)));
-        Membership first = memberships.insert(new Membership(null, socio, plan, p1.id(), LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1)));
+        Membership second = covered(p2.id(), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
+        Membership first = covered(p1.id(), LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1));
 
         assertEquals(List.of(first, second), memberships.findByMember(socio));
         assertEquals(Optional.of(second), memberships.findByPayment(p2.id()));
@@ -154,24 +181,35 @@ class PostgresBillingRepositoriesTest {
     }
 
     @Test
-    void elSiguienteFolio_avanzaElContador_conElPrefijoYAnchoDeLaSerie() {
-        jdbi.useHandle(handle -> handle.execute("INSERT INTO folio_secuencia (serie, prefijo, ultimo) VALUES ('COBRO', 'GYM-', 41)"));
+    void cobrar_avanzaElFolio_conElPrefijoYAnchoDeLaSerie() {
+        startSeries(41);
 
-        assertEquals(new Folio("GYM-0042"), folios.next("COBRO"));
-        assertEquals(new Folio("GYM-0043"), folios.next("COBRO"));
-        assertThrows(IllegalStateException.class, () -> folios.next("VENTA"));
+        assertEquals("GYM-0042", folioOf(payments.register(charge("op-1"))));
+        assertEquals("GYM-0043", folioOf(payments.register(charge("op-2"))));
     }
 
     @Test
-    void siLaTransaccionSeDeshace_elFolioNoSeGasta() {
-        jdbi.useHandle(handle -> handle.execute("INSERT INTO folio_secuencia (serie, prefijo) VALUES ('COBRO', 'GYM-')"));
+    void laMismaOperacion_devuelveElCobroOriginal_yNoCobraOtraVez() {
+        startSeries(0);
+        long original = payments.register(charge("op-1"));
+
+        assertEquals(original, payments.register(charge("op-1")));
+        assertEquals(1, payments.count());
+        assertEquals(1, memberships.findByMember(socio).size());
+    }
+
+    @Test
+    void siLaTransaccionSeDeshace_noQuedaNadaYElFolioNoSeGasta() {
+        startSeries(0);
         JdbiTransactionRunner transactions = new JdbiTransactionRunner(jdbi);
 
         assertThrows(IllegalStateException.class, () -> transactions.run(() -> {
-            folios.next("COBRO");
+            payments.register(charge("op-1"));
             throw new IllegalStateException("falla el cobro");
         }));
 
-        assertEquals(new Folio("GYM-0001"), folios.next("COBRO"));
+        assertEquals(0, payments.count());
+        assertEquals(List.of(), memberships.findByMember(socio));
+        assertEquals("GYM-0001", folioOf(payments.register(charge("op-1"))));
     }
 }

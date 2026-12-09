@@ -1,13 +1,13 @@
 package dev.gimnasio.sistemagimnasio.ui.billing;
 
+import dev.gimnasio.sistemagimnasio.application.readmodel.MemberSort;
+import dev.gimnasio.sistemagimnasio.application.readmodel.SearchMembersQuery;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.ChargeMembershipCommand;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.ChargeMembershipResult;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.ChargeOptions;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.ChargePreview;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.PlanOption;
 import dev.gimnasio.sistemagimnasio.application.usecase.members.MemberRow;
-import dev.gimnasio.sistemagimnasio.application.usecase.members.MemberSort;
-import dev.gimnasio.sistemagimnasio.application.usecase.members.SearchMembersQuery;
 import dev.gimnasio.sistemagimnasio.application.usecase.paymentmethods.PaymentMethodItem;
 import dev.gimnasio.sistemagimnasio.domain.billing.ChargeKind;
 import dev.gimnasio.sistemagimnasio.domain.user.User;

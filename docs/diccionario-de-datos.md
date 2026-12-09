@@ -1,8 +1,7 @@
 # Diccionario de datos
 
-Generado con `scripts/docs/generar-diccionario.sh` a partir de `sql/01_esquema.sql`: no se edita a mano.
-Tipos, nulos, claves, valores predeterminados y restricciones salen del catálogo de PostgreSQL; el significado,
-de los `COMMENT` del script. Las reglas que abarcan varias columnas están en [modelo-de-datos.md](modelo-de-datos.md).
+Describe las tablas de `sql/reconstruccion/01_esquema.sql`. El significado de cada atributo es el de su `COMMENT`
+en ese script. Las reglas que abarcan varias columnas están en [modelo-de-datos.md](modelo-de-datos.md).
 
 ## Tipos enumerados
 
@@ -36,7 +35,7 @@ Contador de folios por serie. Solo existe la serie COBRO.
 | Atributo | Tipo | Nulo | Clave | Predeterminado | Restricciones | Significado |
 |---|---|---|---|---|---|---|
 | `serie` | character varying(10) | No | PK |  |  | Nombre de la serie de folios. |
-| `prefijo` | character varying(20) | No |  |  | (((prefijo)::text ~ '^[A-Z0-9-]{1,8}$'::text)) | Texto antes del número, por ejemplo GYM-. |
+| `prefijo` | character varying(8) | No |  |  | (((prefijo)::text ~ '^[A-Z0-9-]{1,8}$'::text)) | Texto antes del número, por ejemplo GYM-. |
 | `ultimo` | bigint | No |  | 0 |  | Último número entregado; el siguiente folio usa ultimo + 1. |
 | `ancho` | smallint | No |  | 4 |  | Dígitos del número, rellenados con ceros a la izquierda. |
 
@@ -115,7 +114,7 @@ Personas que usan el sistema.
 | `id` | bigint | No | PK | identidad |  | Identificador generado por la base. |
 | `nombre` | character varying(100) | No |  |  |  | Nombre completo de la persona. |
 | `nombre_usuario` | character varying(50) | No | UNIQUE (sin mayúsculas) |  |  | Nombre con el que entra; único sin distinguir mayúsculas. |
-| `contrasena_hash` | character varying(255) | No |  |  |  | Hash Argon2id de la contraseña; la contraseña nunca se guarda. |
+| `contrasena_hash` | character varying(255) | No |  |  |  | Hash de la contraseña que genera la aplicación. La base nunca guarda la contraseña. |
 | `rol` | rol_usuario | No |  |  |  | Rol del usuario. |
 | `activo` | boolean | No |  | true |  | Un usuario inactivo no puede entrar; sus cobros se conservan. |
 

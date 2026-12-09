@@ -7,9 +7,10 @@ import dev.gimnasio.sistemagimnasio.application.port.out.PaymentMethodRepository
 import dev.gimnasio.sistemagimnasio.application.port.out.PlanRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.SettingsRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.UserRepository;
+import dev.gimnasio.sistemagimnasio.application.readmodel.PaymentRow;
+import dev.gimnasio.sistemagimnasio.application.readmodel.SearchMembersQuery;
 import dev.gimnasio.sistemagimnasio.application.shared.Authorizer;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.PaymentReader;
-import dev.gimnasio.sistemagimnasio.application.usecase.billing.PaymentRow;
 import dev.gimnasio.sistemagimnasio.application.usecase.members.MemberRow;
 import dev.gimnasio.sistemagimnasio.application.usecase.members.MemberRows;
 import dev.gimnasio.sistemagimnasio.domain.member.MemberStatus;
@@ -33,8 +34,6 @@ public final class GetDaySummary {
     static final int RECENT_PAYMENTS = 8;
 
     private final MemberRepository members;
-    private final MembershipRepository memberships;
-    private final PlanRepository plans;
     private final SettingsRepository settings;
     private final MembershipPaymentRepository payments;
     private final PaymentReader reader;
@@ -45,8 +44,6 @@ public final class GetDaySummary {
                          SettingsRepository settings, MembershipPaymentRepository payments,
                          PaymentMethodRepository methods, UserRepository users, Authorizer authorizer, Clock clock) {
         this.members = Objects.requireNonNull(members, "members");
-        this.memberships = Objects.requireNonNull(memberships, "memberships");
-        this.plans = Objects.requireNonNull(plans, "plans");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.payments = Objects.requireNonNull(payments, "payments");
         this.reader = new PaymentReader(payments, memberships, members, plans, methods, users);
@@ -58,7 +55,8 @@ public final class GetDaySummary {
         authorizer.require(actor, Permission.VIEW_DAILY_SUMMARY);
         LocalDate today = LocalDate.now(clock);
         LocalDate weekEnd = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
-        List<MemberRow> rows = MemberRows.all(members, memberships, plans, settings.get(), today);
+        List<MemberRow> rows = MemberRows.of(members.search(SearchMembersQuery.all(), today).members(), today,
+                settings.get().autoDeactivationDays());
 
         Comparator<MemberRow> byName = Comparator.comparing(MemberRow::fullName);
         List<MemberRow> expiring = rows.stream()

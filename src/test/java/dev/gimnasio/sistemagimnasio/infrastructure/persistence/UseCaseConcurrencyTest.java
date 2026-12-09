@@ -5,11 +5,11 @@ import dev.gimnasio.sistemagimnasio.application.port.out.MembershipPaymentReposi
 import dev.gimnasio.sistemagimnasio.application.port.out.MembershipRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.PaymentMethodRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.UserRepository;
+import dev.gimnasio.sistemagimnasio.application.readmodel.PaymentRow;
 import dev.gimnasio.sistemagimnasio.application.shared.Authorizer;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.ChargeMembership;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.ChargeMembershipCommand;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.ChargeMembershipResult;
-import dev.gimnasio.sistemagimnasio.application.usecase.billing.PaymentRow;
 import dev.gimnasio.sistemagimnasio.application.usecase.paymentmethods.SetPaymentMethodActive;
 import dev.gimnasio.sistemagimnasio.application.usecase.users.CreateInitialAdmin;
 import dev.gimnasio.sistemagimnasio.application.usecase.users.CreateInitialAdminCommand;
@@ -126,7 +126,7 @@ class UseCaseConcurrencyTest {
     void dosEstacionesCobrandoAlMismoSocio_laSegundaRenuevaDesdeElFinDeLaPrimera() throws Exception {
         Billing billing = new Billing();
         ChargeMembership charge = billing.charge(billing.payments, new Rendezvous()
-                .after(MembershipRepository.class, billing.memberships, "findByMember"));
+                .after(MembershipRepository.class, billing.memberships, "findStanding"));
 
         List<Object> outcomes = together(
                 () -> charge.execute(billing.cashier, billing.command("op-1")),
@@ -166,8 +166,8 @@ class UseCaseConcurrencyTest {
 
         ChargeMembership charge(MembershipPaymentRepository paymentsPort, MembershipRepository membershipsPort) {
             return new ChargeMembership(new PostgresMemberRepository(jdbi), membershipsPort, new PostgresPlanRepository(jdbi),
-                    methods, new PostgresSettingsRepository(jdbi), paymentsPort, new PostgresFolioSeriesRepository(jdbi),
-                    users, transactions, new Authorizer(users), Clock.systemDefaultZone());
+                    methods, new PostgresSettingsRepository(jdbi), paymentsPort, users, transactions,
+                    new Authorizer(users), Clock.systemDefaultZone());
         }
     }
 

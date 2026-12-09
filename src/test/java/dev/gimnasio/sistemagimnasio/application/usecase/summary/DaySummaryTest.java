@@ -9,10 +9,10 @@ import dev.gimnasio.sistemagimnasio.application.fakes.InMemoryPaymentMethods;
 import dev.gimnasio.sistemagimnasio.application.fakes.InMemoryPlans;
 import dev.gimnasio.sistemagimnasio.application.fakes.InMemorySettings;
 import dev.gimnasio.sistemagimnasio.application.fakes.InMemoryUsers;
+import dev.gimnasio.sistemagimnasio.application.readmodel.PaymentRow;
 import dev.gimnasio.sistemagimnasio.application.shared.Authorizer;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.ChargeMembership;
 import dev.gimnasio.sistemagimnasio.application.usecase.billing.ChargeMembershipCommand;
-import dev.gimnasio.sistemagimnasio.application.usecase.billing.PaymentRow;
 import dev.gimnasio.sistemagimnasio.application.usecase.members.MemberRow;
 import dev.gimnasio.sistemagimnasio.domain.member.Member;
 import dev.gimnasio.sistemagimnasio.domain.member.Plan;
@@ -75,12 +75,13 @@ class DaySummaryTest {
     final User admin = users.admin();
     final User recepcion = users.add("rocio", Role.RECEPCION, true);
     final User caja = users.add("carlos", Role.CAJA, true);
-    final InMemoryMembers members = new InMemoryMembers();
-    final InMemoryMemberships memberships = new InMemoryMemberships();
-    final InMemoryPlans plans = new InMemoryPlans();
-    final InMemoryPaymentMethods methods = new InMemoryPaymentMethods();
     final InMemorySettings settings = new InMemorySettings();
-    final InMemoryMembershipPayments payments = new InMemoryMembershipPayments();
+    final InMemoryPlans plans = new InMemoryPlans();
+    final InMemoryMemberships memberships = new InMemoryMemberships(settings, plans);
+    final InMemoryMembers members = new InMemoryMembers(memberships, plans);
+    final InMemoryPaymentMethods methods = new InMemoryPaymentMethods();
+    final InMemoryMembershipPayments payments = new InMemoryMembershipPayments(plans, methods, memberships,
+            new InMemoryFolioSeries(), clock);
     final Authorizer authorizer = new Authorizer(users);
     final Plan mensual = plans.add("Mensual", 30, "450", null, true);
     final Plan anual = plans.add("Anual", 365, "4200", null, true);
@@ -89,7 +90,7 @@ class DaySummaryTest {
     final GetDaySummary summary = new GetDaySummary(members, memberships, plans, settings, payments, methods, users,
             authorizer, clock);
     final ChargeMembership charge = new ChargeMembership(members, memberships, plans, methods, settings, payments,
-            new InMemoryFolioSeries(), users, new ImmediateTransactions(), authorizer, clock);
+            users, new ImmediateTransactions(), authorizer, clock);
 
     /** Un socio con una membresía que vence en {@code endFromToday} días (negativo: ya venció). */
     Member withMembership(String name, Integer endFromToday) {

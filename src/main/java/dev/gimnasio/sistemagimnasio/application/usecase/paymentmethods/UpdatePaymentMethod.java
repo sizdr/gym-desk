@@ -28,15 +28,15 @@ public final class UpdatePaymentMethod {
     public PaymentMethodItem execute(User actor, long id, PaymentMethodCommand command) {
         return transactions.inTransaction(() -> {
             authorizer.require(actor, Permission.MANAGE_SETTINGS);
-            PaymentMethod current = PaymentMethodRules.find(methods, id);
-            String name = PaymentMethodRules.validName(methods, command.name(), id);
+            PaymentMethod current = PaymentMethodValidation.requireExisting(methods, id);
+            String name = PaymentMethodValidation.validName(methods, command.name(), id);
             if (current.cash() != command.cash() && methods.isUsed(id)) {
                 throw ValidationException.of("cash", "No puedes cambiar si «" + current.name()
                         + "» es efectivo: ya se usó en cobros. Crea un método nuevo y desactiva este.");
             }
             PaymentMethod updated = new PaymentMethod(id, name, command.cash(), current.active());
             methods.update(updated);
-            return PaymentMethodRules.toItem(updated);
+            return PaymentMethodItem.of(updated);
         });
     }
 }

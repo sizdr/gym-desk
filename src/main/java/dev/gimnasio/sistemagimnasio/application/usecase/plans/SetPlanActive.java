@@ -24,13 +24,13 @@ public final class SetPlanActive {
     public PlanRow execute(User actor, long id, boolean active) {
         return transactions.inTransaction(() -> {
             authorizer.require(actor, Permission.MANAGE_PLANS);
-            Plan current = PlanRules.find(plans, id);
+            Plan current = PlanValidation.requireExisting(plans, id);
             if (current.active() == active) {
-                return PlanRules.toRow(current, plans);
+                return PlanRow.of(current, plans);
             }
             Plan updated = current.withActive(active);
             plans.update(updated);
-            return PlanRules.toRow(updated, plans);
+            return PlanRow.of(updated, plans);
         });
     }
 }

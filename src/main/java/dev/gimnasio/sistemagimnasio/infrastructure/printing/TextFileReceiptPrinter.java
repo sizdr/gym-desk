@@ -1,9 +1,9 @@
 package dev.gimnasio.sistemagimnasio.infrastructure.printing;
 
 import dev.gimnasio.sistemagimnasio.application.port.out.ReceiptPrinter;
-import dev.gimnasio.sistemagimnasio.application.usecase.billing.GymHeader;
-import dev.gimnasio.sistemagimnasio.application.usecase.billing.MembershipReceipt;
-import dev.gimnasio.sistemagimnasio.application.usecase.billing.PaymentRow;
+import dev.gimnasio.sistemagimnasio.application.readmodel.GymHeader;
+import dev.gimnasio.sistemagimnasio.application.readmodel.MembershipReceipt;
+import dev.gimnasio.sistemagimnasio.application.readmodel.PaymentRow;
 import dev.gimnasio.sistemagimnasio.domain.billing.ChargeKind;
 import dev.gimnasio.sistemagimnasio.domain.shared.Money;
 

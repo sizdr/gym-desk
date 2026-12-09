@@ -20,6 +20,6 @@ public final class ListPaymentMethods {
     /** Ordenados por nombre. */
     public List<PaymentMethodItem> execute(User actor, boolean includeInactive) {
         authorizer.require(actor, Permission.MANAGE_SETTINGS);
-        return methods.findAll(includeInactive).stream().map(PaymentMethodRules::toItem).toList();
+        return methods.findAll(includeInactive).stream().map(PaymentMethodItem::of).toList();
     }
 }

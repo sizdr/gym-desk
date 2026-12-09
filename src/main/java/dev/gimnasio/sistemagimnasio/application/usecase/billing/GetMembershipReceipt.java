@@ -7,6 +7,8 @@ import dev.gimnasio.sistemagimnasio.application.port.out.PaymentMethodRepository
 import dev.gimnasio.sistemagimnasio.application.port.out.PlanRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.SettingsRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.UserRepository;
+import dev.gimnasio.sistemagimnasio.application.readmodel.GymHeader;
+import dev.gimnasio.sistemagimnasio.application.readmodel.MembershipReceipt;
 import dev.gimnasio.sistemagimnasio.application.shared.Authorizer;
 import dev.gimnasio.sistemagimnasio.application.shared.NotFoundException;
 import dev.gimnasio.sistemagimnasio.domain.user.Permission;

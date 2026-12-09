@@ -1,15 +1,25 @@
 package dev.gimnasio.sistemagimnasio.infrastructure.persistence;
 
 import dev.gimnasio.sistemagimnasio.application.port.out.MemberRepository;
+import dev.gimnasio.sistemagimnasio.application.port.out.MembershipRepository.Standing;
+import dev.gimnasio.sistemagimnasio.application.readmodel.MemberSort;
+import dev.gimnasio.sistemagimnasio.application.readmodel.SearchMembersQuery;
 import dev.gimnasio.sistemagimnasio.domain.member.Email;
 import dev.gimnasio.sistemagimnasio.domain.member.Member;
+import dev.gimnasio.sistemagimnasio.domain.member.MemberStatus;
+import dev.gimnasio.sistemagimnasio.domain.member.Membership;
 import dev.gimnasio.sistemagimnasio.domain.member.Phone;
 import org.jdbi.v3.core.Jdbi;
 
 import java.time.LocalDate;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static dev.gimnasio.sistemagimnasio.infrastructure.persistence.SqlFiles.sql;
 
 public final class PostgresMemberRepository implements MemberRepository {
     private final Jdbi jdbi;
@@ -18,29 +28,44 @@ public final class PostgresMemberRepository implements MemberRepository {
         this.jdbi = Objects.requireNonNull(jdbi, "jdbi");
     }
 
-    private static final String COLUMNS = "SELECT id, nombre, telefono, correo, fecha_alta FROM socio";
-
     @Override
     public Optional<Member> findById(long id) {
-        return jdbi.withHandle(handle -> handle.createQuery(COLUMNS + " WHERE id = :id")
+        return jdbi.withHandle(handle -> handle.createQuery(sql("socios/buscar_por_id"))
                 .bind("id", id)
                 .map(PostgresMemberRepository::map)
                 .findOne());
     }
 
     @Override
-    public List<Member> findAll() {
-        return jdbi.withHandle(handle -> handle.createQuery(COLUMNS).map(PostgresMemberRepository::map).list());
+    public Matches search(SearchMembersQuery query, LocalDate date) {
+        AtomicInteger total = new AtomicInteger();
+        List<Match> found = jdbi.withHandle(handle -> handle.createQuery(sql("socios/buscar"))
+                .bind("fecha", date)
+                .bind("texto", query.text() == null ? "" : query.text().strip())
+                .bind("estado", query.status() == null ? null : query.status().name())
+                .bind("orden", (query.sort() == null ? MemberSort.VENCIMIENTO : query.sort()).name())
+                .bind("limite", query.limit())
+                .map((rs, ctx) -> {
+                    total.set(rs.getInt("coincidencias"));
+                    return mapMatch(rs, ctx);
+                })
+                .list());
+        return new Matches(found, total.get());
+    }
+
+    @Override
+    public Map<MemberStatus, Integer> countByStatus(LocalDate date) {
+        Map<MemberStatus, Integer> counts = new EnumMap<>(MemberStatus.class);
+        jdbi.useHandle(handle -> handle.createQuery(sql("socios/contar_por_estado"))
+                .bind("fecha", date)
+                .map((rs, ctx) -> Map.entry(MemberStatus.valueOf(rs.getString("estado")), rs.getInt("socios")))
+                .forEach(entry -> counts.put(entry.getKey(), entry.getValue())));
+        return counts;
     }
 
     @Override
     public Optional<String> nameWithEmail(String email, Long excludeId) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT nombre
-                        FROM socio
-                        WHERE LOWER(correo) = LOWER(:correo)
-                          AND (CAST(:excludeId AS BIGINT) IS NULL OR id <> CAST(:excludeId AS BIGINT))
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("socios/nombre_con_correo"))
                 .bind("correo", email)
                 .bind("excludeId", excludeId)
                 .mapTo(String.class)
@@ -49,10 +74,7 @@ public final class PostgresMemberRepository implements MemberRepository {
 
     @Override
     public Member insert(Member member) {
-        long id = jdbi.withHandle(handle -> handle.createUpdate("""
-                        INSERT INTO socio (nombre, telefono, correo, fecha_alta)
-                        VALUES (:nombre, :telefono, :correo, :alta)
-                        """)
+        long id = jdbi.withHandle(handle -> handle.createUpdate(sql("socios/insertar"))
                 .bind("nombre", member.fullName())
                 .bind("telefono", member.phone().value())
                 .bind("correo", member.email() == null ? null : member.email().value())
@@ -65,14 +87,7 @@ public final class PostgresMemberRepository implements MemberRepository {
 
     @Override
     public void update(Member member) {
-        int updated = jdbi.withHandle(handle -> handle.createUpdate("""
-                        UPDATE socio
-                        SET nombre     = :nombre,
-                            telefono   = :telefono,
-                            correo     = :correo,
-                            fecha_alta = :alta
-                        WHERE id = :id
-                        """)
+        int updated = jdbi.withHandle(handle -> handle.createUpdate(sql("socios/actualizar"))
                 .bind("id", member.id())
                 .bind("nombre", member.fullName())
                 .bind("telefono", member.phone().value())
@@ -86,7 +101,7 @@ public final class PostgresMemberRepository implements MemberRepository {
 
     @Override
     public boolean hasPayments(long id) {
-        return jdbi.withHandle(handle -> handle.createQuery("SELECT EXISTS (SELECT 1 FROM pago WHERE socio_id = :id)")
+        return jdbi.withHandle(handle -> handle.createQuery(sql("socios/tiene_cobros"))
                 .bind("id", id)
                 .mapTo(Boolean.class)
                 .one());
@@ -94,7 +109,24 @@ public final class PostgresMemberRepository implements MemberRepository {
 
     @Override
     public void delete(long id) {
-        jdbi.useHandle(handle -> handle.createUpdate("DELETE FROM socio WHERE id = :id").bind("id", id).execute());
+        jdbi.useHandle(handle -> handle.createUpdate(sql("socios/eliminar")).bind("id", id).execute());
+    }
+
+    private static Match mapMatch(java.sql.ResultSet rs, org.jdbi.v3.core.statement.StatementContext ctx)
+            throws java.sql.SQLException {
+        Member member = map(rs, ctx);
+        MemberStatus status = MemberStatus.valueOf(rs.getString("estado"));
+        if (status == MemberStatus.SIN_MEMBRESIA) {
+            return new Match(member, null, null);
+        }
+        Membership latest = new Membership(
+                rs.getLong("membresia_id"),
+                member.id(),
+                rs.getLong("plan_id"),
+                rs.getLong("pago_id"),
+                rs.getObject("fecha_inicio", LocalDate.class),
+                rs.getObject("fecha_vencimiento", LocalDate.class));
+        return new Match(member, new Standing(latest, status), rs.getString("plan"));
     }
 
     private static Member map(java.sql.ResultSet rs, org.jdbi.v3.core.statement.StatementContext ctx)

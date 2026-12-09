@@ -26,7 +26,7 @@ public final class DeletePlan {
     public void execute(User actor, long id) {
         transactions.run(() -> {
             authorizer.require(actor, Permission.MANAGE_PLANS);
-            Plan plan = PlanRules.find(plans, id);
+            Plan plan = PlanValidation.requireExisting(plans, id);
             if (plans.hasMemberships(id)) {
                 throw new DomainException("No puedes eliminar «" + plan.name()
                         + "»: ya tiene membresías. Desactívalo para dejar de ofrecerlo.");

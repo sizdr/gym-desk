@@ -1,12 +1,13 @@
 package dev.gimnasio.sistemagimnasio.application.usecase.billing;
 
 import dev.gimnasio.sistemagimnasio.application.port.out.MemberRepository;
-import dev.gimnasio.sistemagimnasio.application.port.out.MembershipPaymentRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.MembershipPaymentRepository.RecordedPayment;
+import dev.gimnasio.sistemagimnasio.application.port.out.MembershipPaymentRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.MembershipRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.PaymentMethodRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.PlanRepository;
 import dev.gimnasio.sistemagimnasio.application.port.out.UserRepository;
+import dev.gimnasio.sistemagimnasio.application.readmodel.PaymentRow;
 import dev.gimnasio.sistemagimnasio.domain.billing.MembershipPayment;
 import dev.gimnasio.sistemagimnasio.domain.member.Member;
 import dev.gimnasio.sistemagimnasio.domain.member.Membership;

@@ -10,6 +10,8 @@ import dev.gimnasio.sistemagimnasio.application.fakes.InMemoryPlans;
 import dev.gimnasio.sistemagimnasio.application.fakes.InMemorySettings;
 import dev.gimnasio.sistemagimnasio.application.fakes.InMemoryUsers;
 import dev.gimnasio.sistemagimnasio.application.fakes.RecordingReceiptPrinter;
+import dev.gimnasio.sistemagimnasio.application.readmodel.MembershipReceipt;
+import dev.gimnasio.sistemagimnasio.application.readmodel.PaymentRow;
 import dev.gimnasio.sistemagimnasio.application.shared.Authorizer;
 import dev.gimnasio.sistemagimnasio.application.shared.NotFoundException;
 import dev.gimnasio.sistemagimnasio.application.shared.ValidationException;
@@ -49,15 +51,16 @@ class BillingTest {
 
     final InMemoryUsers users = new InMemoryUsers();
     final InMemoryMembers members = new InMemoryMembers();
-    final InMemoryMemberships memberships = new InMemoryMemberships();
-    final InMemoryPlans plans = new InMemoryPlans();
-    final InMemoryPaymentMethods methods = new InMemoryPaymentMethods();
     final InMemorySettings settings = new InMemorySettings();
-    final InMemoryMembershipPayments payments = new InMemoryMembershipPayments();
+    final InMemoryPlans plans = new InMemoryPlans();
+    final InMemoryMemberships memberships = new InMemoryMemberships(settings, plans);
+    final InMemoryPaymentMethods methods = new InMemoryPaymentMethods();
     final InMemoryFolioSeries folioSeries = new InMemoryFolioSeries();
     final ImmediateTransactions transactions = new ImmediateTransactions();
     final Authorizer authorizer = new Authorizer(users);
     final Clock clock = Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE);
+    final InMemoryMembershipPayments payments = new InMemoryMembershipPayments(plans, methods, memberships,
+            folioSeries, clock);
 
     final User caja = users.add(new User(null, "Lucía Pérez", "lucia", Role.CAJA, true), "h");
     final Plan mensual = plans.add("Mensual", 30, "450", null, true);
@@ -72,7 +75,7 @@ class BillingTest {
     final PreviewMembershipCharge preview = new PreviewMembershipCharge(members, memberships, plans, methods, settings,
             authorizer, clock);
     final ChargeMembership charge = new ChargeMembership(members, memberships, plans, methods, settings, payments,
-            folioSeries, users, transactions, authorizer, clock);
+            users, transactions, authorizer, clock);
     final GetMembershipReceipt receipt = new GetMembershipReceipt(payments, memberships, members, plans, methods, users,
             settings, authorizer);
 

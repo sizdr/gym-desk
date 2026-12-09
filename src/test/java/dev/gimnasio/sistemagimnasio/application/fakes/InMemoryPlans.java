@@ -4,7 +4,7 @@ import dev.gimnasio.sistemagimnasio.application.port.out.PlanRepository;
 import dev.gimnasio.sistemagimnasio.domain.member.Plan;
 import dev.gimnasio.sistemagimnasio.domain.shared.Money;
 
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,7 +37,12 @@ public final class InMemoryPlans implements PlanRepository {
     @Override
     public List<Plan> findAll() {
         guard.check("findAll");
-        return new ArrayList<>(byId.values());
+        return byId.values().stream()
+                .sorted(Comparator.comparing((Plan plan) -> !plan.active())
+                        .thenComparingInt(Plan::durationDays)
+                        .thenComparing(plan -> plan.name().toLowerCase())
+                        .thenComparing(Plan::id))
+                .toList();
     }
 
     @Override

@@ -5,10 +5,7 @@ import dev.gimnasio.sistemagimnasio.application.port.out.TransactionRunner;
 import dev.gimnasio.sistemagimnasio.application.port.out.UserRepository;
 import dev.gimnasio.sistemagimnasio.domain.shared.DomainException;
 import dev.gimnasio.sistemagimnasio.domain.user.Role;
-import dev.gimnasio.sistemagimnasio.domain.user.User;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -38,16 +35,8 @@ public final class CreateInitialAdmin {
             if (users.count() > 0) {
                 throw new DomainException(ALREADY_HAS_USERS);
             }
-            Map<String, String> errors = new LinkedHashMap<>();
-            String name = UserRules.name(command.name(), errors);
-            String username = UserRules.username(command.username(), null, users, errors);
-            UserRules.password(command.password(), command.passwordConfirmation(), "password",
-                    "passwordConfirmation", errors);
-            UserRules.throwIfAny(errors);
-
-            User admin = users.insert(new User(null, name, username, Role.ADMINISTRADOR, true),
-                    hasher.hash(command.password()));
-            return UserRules.toRow(admin);
+            return CreateUser.create(new CreateUserCommand(command.name(), command.username(), Role.ADMINISTRADOR,
+                    command.password(), command.passwordConfirmation()), users, hasher);
         });
     }
 }

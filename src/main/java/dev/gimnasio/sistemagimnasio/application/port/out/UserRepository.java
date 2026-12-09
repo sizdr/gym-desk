@@ -12,6 +12,7 @@ public interface UserRepository {
     Optional<User> findById(long id);
 
     /** Activos e inactivos, sin orden garantizado. */
+    /** Primero los activos; en cada grupo, por nombre sin distinguir mayúsculas. */
     List<User> findAll();
 
     int count();

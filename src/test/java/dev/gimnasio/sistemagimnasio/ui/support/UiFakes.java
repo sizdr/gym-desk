@@ -44,7 +44,7 @@ import dev.gimnasio.sistemagimnasio.ui.common.UseCases;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -116,7 +116,12 @@ public final class UiFakes {
 
         @Override
         public List<User> findAll() {
-            return new ArrayList<>(byId.values());
+            // Mismo orden que PostgresUserRepository: primero los activos; en cada grupo, por nombre.
+            return byId.values().stream()
+                    .sorted(Comparator.comparing((User user) -> !user.active())
+                            .thenComparing(user -> user.name().toLowerCase())
+                            .thenComparing(User::id))
+                    .toList();
         }
 
         @Override
@@ -185,11 +190,14 @@ public final class UiFakes {
         public final Users users;
         public final InMemorySettings settings = new InMemorySettings();
         public final InMemoryFolioSeries folios = new InMemoryFolioSeries();
-        public final InMemoryMembershipPayments payments = new InMemoryMembershipPayments();
         public final InMemoryPaymentMethods methods = new InMemoryPaymentMethods();
         public final InMemoryPlans plans = new InMemoryPlans();
-        public final InMemoryMembers members = new InMemoryMembers();
-        public final InMemoryMemberships memberships = new InMemoryMemberships();
+        public final InMemoryMemberships memberships = new InMemoryMemberships(settings, plans);
+        public final InMemoryMembers members = new InMemoryMembers(memberships, plans);
+        private final Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(),
+                ZoneId.systemDefault());
+        public final InMemoryMembershipPayments payments = new InMemoryMembershipPayments(plans, methods,
+                memberships, folios, clock);
         public final dev.gimnasio.sistemagimnasio.application.fakes.RecordingReceiptPrinter printer =
                 new dev.gimnasio.sistemagimnasio.application.fakes.RecordingReceiptPrinter();
 
@@ -205,7 +213,6 @@ public final class UiFakes {
         public UseCases useCases() {
             var transactions = new ImmediateTransactions();
             var authorizer = new Authorizer(users);
-            Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
             return new UseCases(
                     new Authenticate(users, HASHER),
                     new GetGymInfo(settings, clock),
@@ -222,13 +229,13 @@ public final class UiFakes {
                     new UpdatePlan(plans, transactions, authorizer),
                     new SetPlanActive(plans, transactions, authorizer),
                     new DeletePlan(plans, transactions, authorizer),
-                    new SearchMembers(members, memberships, plans, settings, authorizer, clock),
+                    new SearchMembers(members, settings, authorizer, clock),
                     new RegisterMember(members, memberships, plans, settings, transactions, authorizer, clock),
                     new UpdateMember(members, memberships, plans, settings, transactions, authorizer, clock),
                     new DeleteMember(members, transactions, authorizer),
                     new ListChargeOptions(plans, methods, authorizer),
                     new PreviewMembershipCharge(members, memberships, plans, methods, settings, authorizer, clock),
-                    new ChargeMembership(members, memberships, plans, methods, settings, payments, folios, users,
+                    new ChargeMembership(members, memberships, plans, methods, settings, payments, users,
                             transactions, authorizer, clock),
                     receipt(),
                     new PrintMembershipReceipt(receipt(), printer),

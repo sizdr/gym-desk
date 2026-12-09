@@ -1,5 +1,6 @@
 package dev.gimnasio.sistemagimnasio.application.usecase.billing;
 
+import dev.gimnasio.sistemagimnasio.application.readmodel.PaymentRow;
 import dev.gimnasio.sistemagimnasio.domain.shared.Money;
 
 /**

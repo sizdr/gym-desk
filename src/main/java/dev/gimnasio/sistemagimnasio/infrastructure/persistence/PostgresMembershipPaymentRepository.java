@@ -16,6 +16,8 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
+import static dev.gimnasio.sistemagimnasio.infrastructure.persistence.SqlFiles.sql;
+
 /** {@code fecha_hora} es {@code timestamptz}: se guarda y se lee en la zona del equipo. */
 public final class PostgresMembershipPaymentRepository implements MembershipPaymentRepository {
     private final Jdbi jdbi;
@@ -32,47 +34,28 @@ public final class PostgresMembershipPaymentRepository implements MembershipPaym
 
     @Override
     public int count() {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT COUNT(*)
-                        FROM pago
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("cobros/contar"))
                 .mapTo(Integer.class)
                 .one());
     }
 
     @Override
-    public MembershipPayment insert(MembershipPayment payment, ChargeKind kind, String operationId) {
-        long id = jdbi.withHandle(handle -> handle.createUpdate("""
-                        INSERT INTO pago (folio, socio_id, usuario_id, metodo_pago_id, monto, efectivo_recibido,
-                                          fecha_hora, tipo_cobro, operacion_id)
-                        VALUES (:folio, :socio, :usuario, :metodo, :monto, :recibido,
-                                :fechaHora, CAST(:tipo AS tipo_cobro), :operacion)
-                        """)
-                .bind("folio", payment.folio().value())
-                .bind("socio", payment.memberId())
-                .bind("usuario", payment.userId())
-                .bind("metodo", payment.paymentMethodId())
-                .bind("monto", payment.amount().amount())
-                .bind("recibido", payment.cashReceived() == null ? null : payment.cashReceived().amount())
-                .bind("fechaHora", payment.dateTime().atZone(zone).toOffsetDateTime())
-                .bind("tipo", kind.name().toLowerCase(Locale.ROOT))
-                .bind("operacion", operationId)
-                .executeAndReturnGeneratedKeys("id")
+    public long register(NewCharge charge) {
+        return jdbi.withHandle(handle -> handle.createQuery(sql("cobros/registrar"))
+                .bind("socio", charge.memberId())
+                .bind("plan", charge.planId())
+                .bind("metodo", charge.paymentMethodId())
+                .bind("usuario", charge.userId())
+                .bind("recibido", charge.cashReceived() == null ? null : charge.cashReceived().amount())
+                .bind("operacion", charge.operationId())
+                .bind("inicio", charge.start())
                 .mapTo(Long.class)
                 .one());
-        return new MembershipPayment(id, payment.folio(), payment.dateTime(), payment.memberId(), payment.planId(),
-                payment.paymentMethodId(), payment.amount(), payment.cashReceived(), payment.userId());
     }
 
     @Override
     public Optional<RecordedPayment> findById(long id) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT p.id, p.folio, p.fecha_hora, p.socio_id, m.plan_id, p.metodo_pago_id, p.monto,
-                               p.efectivo_recibido, p.usuario_id, p.tipo_cobro::TEXT AS tipo_cobro
-                        FROM pago AS p
-                        JOIN membresia AS m ON m.pago_id = p.id
-                        WHERE p.id = :id
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("cobros/buscar_por_id"))
                 .bind("id", id)
                 .map((rs, ctx) -> {
                     BigDecimal received = rs.getBigDecimal("efectivo_recibido");
@@ -95,11 +78,7 @@ public final class PostgresMembershipPaymentRepository implements MembershipPaym
 
     @Override
     public Optional<Long> findIdByOperationId(String operationId) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT id
-                        FROM pago
-                        WHERE operacion_id = :operacion
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("cobros/buscar_por_operacion"))
                 .bind("operacion", operationId)
                 .mapTo(Long.class)
                 .findOne());
@@ -107,12 +86,7 @@ public final class PostgresMembershipPaymentRepository implements MembershipPaym
 
     @Override
     public List<Long> findRecentIds(int limit) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT id
-                        FROM pago
-                        ORDER BY fecha_hora DESC, id DESC
-                        LIMIT :limite
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("cobros/recientes"))
                 .bind("limite", limit)
                 .mapTo(Long.class)
                 .list());
@@ -120,11 +94,7 @@ public final class PostgresMembershipPaymentRepository implements MembershipPaym
 
     @Override
     public Totals totalsBetween(LocalDateTime from, LocalDateTime to) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT COUNT(*) AS cobros, COALESCE(SUM(monto), 0) AS total
-                        FROM pago
-                        WHERE fecha_hora >= :desde AND fecha_hora < :hasta
-                        """)
+        return jdbi.withHandle(handle -> handle.createQuery(sql("cobros/totales_entre_fechas"))
                 .bind("desde", from.atZone(zone).toOffsetDateTime())
                 .bind("hasta", to.atZone(zone).toOffsetDateTime())
                 .map((rs, ctx) -> new Totals(rs.getInt("cobros"), new Money(rs.getBigDecimal("total"))))
